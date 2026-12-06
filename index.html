@@ -66,7 +66,7 @@ canvas{display:block;width:100%;image-rendering:pixelated;image-rendering:crisp-
   </div>
 </div>
 <p id="tiltmsg">Steer three ways: tilt (turn it on above), slide a finger on the slope screen, or the arrow buttons.</p>
-<p class="help"><b>Climb to the cave</b> before the chaser catches you. Push (W) to pull away; faster is riskier. Skim trees and thread gaps for <b>combo</b>, grab ember shards, hit blue boost pads. Jump logs and cracks; press JUMP right on a ramp's lip for <b>big air</b>. Ice is fast but slippery and cracks if you crawl over it. Keyboard: A/D, W/S, J, Enter.</p>
+<p class="help"><b>Climb to the cave</b> before the chaser catches you. Push (W) to pull away; faster is riskier. Skim trees and thread gaps for <b>combo</b>, grab ember shards, hit blue boost pads. Jump logs and cracks; press JUMP right on a ramp's lip for <b>big air</b>. Ice is fast but slippery and cracks if you crawl over it. Ride into a <b>rail</b> or land on one to grind it (JUMP hops off). In the air, press JUMP to <b>spin</b>: land a clean 360/720 for points and speed, but land mid-spin and you crash. Keyboard: A/D, W/S, J, Enter.</p>
 </main>
 <script>
 {
@@ -77,7 +77,7 @@ const C={or:'#ff8a1f',dor:'#b36012',xor:'#5c3008',bl:'#5ec8ff',dbl:'#2a6f99',pu:
 // ---------- level: authored patterns, seeded so every run is the same slope ----------
 let seed=11;const rnd=()=>((seed=(seed*1103515245+12345)&0x7fffffff)/0x7fffffff);
 const HZ=[],CPS=[];let LEN=0;
-const add=o=>HZ.push(o),shard=(x,y)=>add({k:'shard',x,y,got:0});
+const RAILS=[];const add=o=>{HZ.push(o);if(o.k==='rail')RAILS.push(o)},shard=(x,y)=>add({k:'shard',x,y,got:0});
 const P={
  slalom(y,d){const n=5+Math.round(d*3),sp=78-d*16;for(let i=0;i<n;i++){const L=i%2,x=L?70+rnd()*30:220+rnd()*30,yy=y+i*sp;
    add({k:'tree',x,y:yy});add({k:'tree',x:x+(L?-24:24),y:yy+6});add({k:'tree',x:x+(L?-48:48),y:yy-4});shard(x+(L?24:-24),yy)}return n*sp+30},
@@ -90,6 +90,10 @@ const P={
  ramp(y,d){const x=40+rnd()*200;add({k:'ramp',x,y,w:40});add({k:'log',y:y+70,crack:true});
    for(let i=0;i<4;i++)add({k:'rock',x:30+i*80+rnd()*30,y:y+110+rnd()*20});add({k:'tree',x:x+20+(rnd()<.5?-50:50),y:y+150});
    for(let i=0;i<5;i++)shard(x+20,y+50+i*28);return 190},
+ rails(y,d){const x1=40+rnd()*90,x2=190+rnd()*90,l1=200+d*80;
+   add({k:'rail',x:x1,y,len:l1});for(let i=0;i<6;i++)shard(x1,y+24+i*l1/6);
+   add({k:'ramp',x:x2-20,y:y+50,w:40});add({k:'rail',x:x2,y:y+120,len:250});for(let i=0;i<5;i++)shard(x2,y+150+i*45);
+   for(let i=0;i<2+Math.round(d*3);i++)add({k:'rock',x:(x1+x2)/2+(rnd()-.5)*30,y:y+40+rnd()*300});return Math.max(l1,370)},
  lane(y,d){const lx=40+rnd()*190,len=250;for(let yy=0;yy<len;yy+=20){add({k:'tree',x:lx-6,y:y+yy});add({k:'tree',x:lx+56,y:y+yy})}
    add({k:'boost',x:lx+25,y:y+40});add({k:'boost',x:lx+25,y:y+150});for(let i=0;i<5;i++)shard(lx+25,y+70+i*36);
    for(let i=0;i<3;i++)add({k:'tree',x:rnd()<.5?14+rnd()*(lx-40):lx+90+rnd()*Math.max(0,190-lx),y:y+rnd()*len});return len}
@@ -102,7 +106,7 @@ const P={
  LEN=y+60;HZ.sort((a,b)=>a.y-b.y)}
 const SHARDS=HZ.filter(z=>z.k==='shard').length;
 // ---------- state ----------
-const st={run:false,over:'',cd:0,t:0,y:0,x:160,vx:0,v:150,d:230,air:0,airMax:1,big:0,rampT:0,stun:0,ice:0,cp:0,cpScore:0,cpShards:0,
+const st={run:false,over:'',cd:0,t:0,y:0,x:160,vx:0,v:150,d:300,air:0,grind:null,spin:0,spinQ:0,airMax:1,big:0,rampT:0,stun:0,ice:0,cp:0,cpScore:0,cpShards:0,
  score:0,combo:0,comboT:0,shards:0,shake:0,flash:0,ctype:0,hi:0};
 const keys={left:0,right:0,gas:0,brake:0},jumpBuf={t:0};
 let best=null;try{best=JSON.parse(localStorage.getItem('sledgeBest')||'null')}catch(e){}
@@ -111,7 +115,7 @@ const parts=[],pops=[],trail=[];
 function pop(t,c,big){pops.push({t,c:c||C.or,x:SL.x,y:SL.y-48,a:1,big})}
 function reset(fromCp){
   const y=fromCp?st.cp:0;
-  Object.assign(st,{run:true,over:'',cd:1.4,y,x:160,vx:0,v:150,d:230,air:0,big:0,rampT:0,stun:0,ice:0,combo:0,comboT:0,shake:0,flash:0,hi:0});
+  Object.assign(st,{run:true,over:'',cd:1.4,y,x:160,vx:0,v:150,d:300,air:0,grind:null,spin:0,spinQ:0,big:0,rampT:0,stun:0,ice:0,combo:0,comboT:0,shake:0,flash:0,hi:0});
   if(fromCp){st.score=st.cpScore;st.shards=st.cpShards}else{st.cp=0;st.t=0;st.score=0;st.shards=0;st.cpScore=0;st.cpShards=0}
   for(const z of HZ)if(z.k==='shard'&&z.y>=y)z.got=0;
   parts.length=pops.length=trail.length=0;tilt.cal=[];sv=0;cam.x=st.x;cam.y=hy(y)+CAMH;
@@ -119,7 +123,7 @@ function reset(fromCp){
 const mult=()=>1+Math.min(8,st.combo)*.25;
 function bump(t,pts,c){st.combo++;st.comboT=3;st.score+=Math.round(pts*mult());pop(t,c);sfx('blip',600+st.combo*60)}
 function crash(why,back){
-  if(st.stun>0)return;st.stun=.55;st.v=Math.max(50,st.v*.38);st.vx*=-.4;st.combo=0;st.comboT=0;st.shake=6;st.flash=.2;
+  if(st.stun>0)return;st.stun=.4;st.v=Math.max(70,st.v*.6);st.grind=null;st.spin=st.spinQ=0;st.vx*=-.4;st.combo=0;st.comboT=0;st.shake=6;st.flash=.2;
   if(back!=null){st.y=back;st.v=50}
   pop(why,C.red);sfx('crash');for(let i=0;i<26;i++)spray(st.x,st.y,4,(Math.random()-.5)*160,st.v*.3+Math.random()*60,40+Math.random()*110,C.wh);
 }
@@ -141,22 +145,31 @@ function step(dt){
   else if(keys.brake&&ground)st.v-=280*dt;
   else st.v+=(160-st.v)*(st.v<160?.9:.25)*dt;
   // steering: direct and crisp on snow, floaty in the air, slidey on ice
+  if(st.grind){const R=st.grind;st.x+=(R.x-st.x)*Math.min(1,dt*20);st.vx=0;st.v=Math.min(440,st.v+45*dt);st.score+=Math.round(60*dt*mult());st.grindT+=dt;
+    if(Math.random()<.7)spray(st.x+(Math.random()-.5)*6,st.y,9,(Math.random()-.5)*90,st.v*.6,20+Math.random()*50,C.or);
+    let off=0;if(jumpBuf.t>0){jumpBuf.t=0;off=.55;sfx('jump')}else if(st.y>R.y+R.len)off=.4;
+    if(off){st.grind=null;st.air=st.airMax=off;bump('GRIND '+st.grindT.toFixed(1)+'s',40+Math.round(st.grindT*90),C.or)}}
   const tgt=steerIn();sv+=(tgt-sv)*Math.min(1,dt*(drag||tilt.on?40:16));
   const reach=150+st.v*.42;
-  for(let i=st.hi;i<HZ.length&&HZ[i].y<st.y+40;i++){const z=HZ[i];if(z.k==='ice'&&ground&&st.x>z.x&&st.x<z.x+z.w&&st.y>z.y&&st.y<z.y+z.ht)onIce=true}
+  for(let i=st.hi;i<HZ.length&&HZ[i].y<st.y+40;i++){const z=HZ[i];if(z.k==='ice'&&ground&&!st.grind&&st.x>z.x&&st.x<z.x+z.w&&st.y>z.y&&st.y<z.y+z.ht)onIce=true}
   const k=!ground?3:onIce?2.2:22;st.vx+=(sv*reach*(ground?1:.6)-st.vx)*Math.min(1,k*dt);
-  st.x+=st.vx*dt;st.x-=curve(st.y)*st.v*st.v*.012*dt*(ground?1:.5);if(ground){st.x-=tb(st.y)*230*dt;st.v-=(hy0(st.y+6)-hy0(st.y-6))/12*420*dt*(st.y<LEN-200?1:0)}bgX+=curve(st.y)*st.v*dt*.9;
-  if(st.x<12){st.x=12;st.vx=Math.abs(st.vx)*.3;if(st.v>120)crash('Wall!')}
-  if(st.x>308){st.x=308;st.vx=-Math.abs(st.vx)*.3;if(st.v>120)crash('Wall!')}
+  st.x+=st.grind?0:st.vx*dt;st.x-=st.grind?0:curve(st.y)*st.v*st.v*.012*dt*(ground?1:.5);if(ground&&!st.grind){st.x-=tb(st.y)*110*dt;st.v-=(hy0(st.y+6)-hy0(st.y-6))/12*220*dt*(st.y<LEN-200?1:0)}bgX+=curve(st.y)*st.v*dt*.9;
+  if(st.x<12){st.x=12;st.vx=Math.abs(st.vx)*.3;if(st.v>170)crash('Wall!')}
+  if(st.x>308){st.x=308;st.vx=-Math.abs(st.vx)*.3;if(st.v>170)crash('Wall!')}
   // jumping: a hop anywhere, big air off a ramp lip
   if(jumpBuf.t>0)jumpBuf.t-=dt;
   if(st.rampT>0){st.rampT-=dt;if(jumpBuf.t>0){jumpBuf.t=0;st.rampT=0;st.air=st.airMax=1.15;st.big=1;bump('BIG AIR',150,C.bl);sfx('jump',1)}}
-  else if(jumpBuf.t>0&&ground&&st.stun<=0){jumpBuf.t=0;st.air=st.airMax=.5;sfx('jump')}
-  if(st.air>0){st.air-=dt;if(st.air<=0){for(let i=0;i<10;i++)spray(st.x+(Math.random()-.5)*20,st.y,1,(Math.random()-.5)*120,st.v*.5,30+Math.random()*60,C.wh);if(st.big){st.big=0;bump('LANDED',80,C.bl)}}}
+  else if(jumpBuf.t>0&&ground&&!st.grind&&st.stun<=0){jumpBuf.t=0;st.air=st.airMax=.5;sfx('jump')}
+  if(st.air>0){if(jumpBuf.t>0&&st.rampT<=0&&st.air>.15&&st.spinQ-st.spin<200){jumpBuf.t=0;st.spinQ+=360;sfx('blip',900)}st.spin=Math.min(st.spinQ,st.spin+1000*dt)}
+  if(st.air>0){st.air-=dt;if(st.air<=0){for(let i=0;i<10;i++)spray(st.x+(Math.random()-.5)*20,st.y,1,(Math.random()-.5)*120,st.v*.5,30+Math.random()*60,C.wh);if(st.big){st.big=0;bump('LANDED',80,C.bl)}
+    if(st.spinQ>0){if(st.spin<st.spinQ-15)crash('Landed mid-spin');else{const n=st.spinQ/360;bump(n*360+'!',80+120*n*n,C.pu);st.v=Math.min(440,st.v+40*n);sfx('boost')}}st.spin=st.spinQ=0;
+    if(st.stun<=0)for(const R of RAILS)if(Math.abs(st.x-R.x)<11&&st.y>R.y+6&&st.y<R.y+R.len-10){st.grind=R;st.grindT=0;bump('RAIL',40,C.or);break}}}
   if(onIce){st.v+=35*dt;st.ice+=dt*(1.6-Math.min(1.2,st.v/250));if(st.ice>.8){st.ice=0;crash('The ice cracked')}}else st.ice=Math.max(0,st.ice-dt*2);
   const py=st.y;st.y+=st.v*dt;
   while(st.hi<HZ.length&&HZ[st.hi].y<st.y-80)st.hi++;
   for(let i=st.hi;i<HZ.length&&HZ[i].y<st.y+30;i++){const z=HZ[i],cross=py<z.y&&st.y>=z.y,dx=Math.abs(st.x-z.x),inAir=st.air>0;
+    if(z.k==='rail'){if(cross&&!inAir&&!st.grind&&st.stun<=0&&dx<11){st.grind=z;st.grindT=0;bump('RAIL',30,C.or);sfx('jump')}continue}
+    if(st.grind&&z.k!=='shard')continue;
     if(z.k==='tree'){if(dx<14&&Math.abs(st.y-z.y)<8)crash('Tree!');else if(cross&&dx<26&&st.stun<=0)bump('CLOSE',20+st.v*.08)}
     else if(z.k==='rock'){if(!inAir&&dx<14&&Math.abs(st.y-z.y)<7)crash('Rock!');else if(cross&&inAir&&dx<20)bump('OVER',30)}
     else if(z.k==='log'&&cross){if(inAir)bump(z.crack?'CLEARED':'HOP',25);else crash(z.crack?'Fell in a crack':'Log! Jump it')}
@@ -174,7 +187,7 @@ function step(dt){
   if(ground&&(Math.abs(st.vx)>110||keys.brake))for(let i=0;i<2;i++)spray(st.x-Math.sign(st.vx)*10,st.y-4,2,-st.vx*.35+(Math.random()-.5)*50,st.v*.75,25+Math.random()*55,C.wh);
   if(!trail.length||st.y-trail[trail.length-1].y>4){trail.push({x:st.x,y:st.y,g:ground});if(trail.length>70)trail.shift()}
   // chaser: speeds up toward the end; you outrun it by pushing and keeping clean
-  const cs=150+80*(st.y/LEN);st.d+=(st.v-cs)*dt;st.d=Math.min(st.d,460);
+  const cs=150+55*(st.y/LEN);st.d+=(st.v-cs)*dt;st.d=Math.min(st.d,460);
   if(st.d<120)st.shake=Math.max(st.shake,(1-st.d/120)*2.2);
   if(st.d<=0){st.run=false;st.over='caught';sfx('crash');return}
   if(st.y>=LEN){st.run=false;st.over='escaped';const r={score:st.score,time:st.t};if(!best||r.score>best.score){best=r;try{localStorage.setItem('sledgeBest',JSON.stringify(r))}catch(e){}}sfx('win');return}
@@ -240,11 +253,11 @@ function drawRock(p){const s=p.s,x=p.x,y=p.y;g.fillStyle='rgba(60,110,160,.18)';
 function drawShard(z){const b=Math.sin(st.t*5+z.y)*2,p=P3(z.x,z.y,12+b);if(!p)return;const s=p.s;
   g.fillStyle='rgba(255,179,71,.25)';g.beginPath();g.arc(p.x,p.y,8*s,0,7);g.fill();
   poly(C.dor,[{x:p.x,y:p.y-7*s},{x:p.x+4*s,y:p.y},{x:p.x,y:p.y+7*s},{x:p.x-4*s,y:p.y}]);poly(C.shard,[{x:p.x,y:p.y-7*s},{x:p.x+4*s,y:p.y},{x:p.x,y:p.y+3*s}]);}
-function drawSled(){const lift=st.air>0?Math.sin((1-st.air/st.airMax)*Math.PI)*(st.airMax>1?34:13):0;
+function drawSled(){const lift=(st.air>0?Math.sin((1-st.air/st.airMax)*Math.PI)*(st.airMax>1?34:13):0)+(st.grind?11:0);
   const p=P3(st.x,st.y,lift),g0=P3(st.x,st.y,0);if(!p)return;SL.x=p.x;SL.y=p.y;const s=p.s;
   g.fillStyle='rgba(50,90,140,.25)';g.beginPath();g.ellipse(g0.x,g0.y,(15-lift*.15)*s,4*s,0,0,7);g.fill();
   if(st.stun>0&&Math.floor(st.stun*16)%2)return;
-  const tl=Math.max(-1,Math.min(1,st.vx/170));g.save();g.translate(p.x,p.y);g.rotate(tl*.2-Math.atan(tb(st.y))*.9);g.scale(s,s);
+  const tl=Math.max(-1,Math.min(1,st.vx/170));g.save();g.translate(p.x,p.y);g.rotate(st.grind?0:tl*.2-Math.atan(tb(st.y))*.9);{let c=Math.cos(st.spin*Math.PI/180);c=(c<0?-1:1)*Math.max(.15,Math.abs(c));g.scale(s*c,s)}
   const r=(c,x,y,w,hh)=>{g.fillStyle=c;g.fillRect(x,y,w,hh)};
   r('#3a2410',-12,-2,5,3);r('#3a2410',7,-2,5,3);r(C.dor,-14,-10,28,9);r(C.or,-14,-12,28,4);r('#ffd9a8',-14,-12,28,1);r(C.xor,-14,-3,28,2);
   r('#1f4670',-12,-17,5,6);r('#1f4670',7,-17,5,6);r('#2c5d8f',-8,-29,16,20);r('#24507b',2,-29,6,20);
@@ -281,12 +294,17 @@ function drawLid(){
   g.strokeStyle='rgba(120,160,205,.55)';g.lineWidth=1;for(const o of[-7,7]){g.beginPath();let on=false;for(const t of trail){const p=t.g?P3(t.x+o,t.y,0):null;if(!p){on=false;continue}on?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y);on=true}g.stroke()}
   // everything standing on the slope, sorted far to near
   const items=[],zMax=E[NSEG-1].z,zMin=camZ+3;
-  for(const z of HZ){const top=z.k==='ice'?z.y+z.ht:z.y+20;if(top<zMin||z.y>zMax)continue;const f=fadeOf(z.y);
+  for(const z of HZ){const top=z.k==='ice'?z.y+z.ht:z.k==='rail'?z.y+z.len:z.y+20;if(top<zMin||z.y>zMax)continue;const f=fadeOf(z.y);
     if(z.k==='tree')items.push({z:z.y,f,d(){const p=P3(z.x,z.y);p&&clipTo(p,()=>drawTree(p))}});
     else if(z.k==='rock')items.push({z:z.y,f,d(){const p=P3(z.x,z.y);p&&clipTo(p,()=>drawRock(p))}});
     else if(z.k==='shard'){if(!z.got)items.push({z:z.y,f,d(){drawShard(z)}})}
     else if(z.k==='ice'){for(let zz=Math.max(z.y,zMin);zz<z.y+z.ht;zz+=SEG){const z2=Math.min(zz+SEG,z.y+z.ht),i=Math.floor(zz/SEG);
       items.push({z:z2+.01,f:fadeOf(zz),d(){const p=P3(z.x,zz);if(!p)return;clipTo(p,()=>{poly(i%5?C.ice:C.ice2,[p,P3(z.x+z.w,zz),P3(z.x+z.w,z2),P3(z.x,z2)])})}})}}
+    else if(z.k==='rail'){for(let zz=Math.max(z.y,zMin);zz<z.y+z.len;zz+=SEG){const z2=Math.min(zz+SEG,z.y+z.len),hA=Math.min(9,(zz-z.y)/16*9),hB=Math.min(9,(z2-z.y)/16*9);
+      items.push({z:z2+.01,f:fadeOf(zz),d(){const p=P3(z.x,zz);if(!p)return;clipTo(p,()=>{
+        if(Math.floor(zz/40)!==Math.floor(z2/40))poly(C.rock2,[P3(z.x-2,z2),P3(z.x+2,z2),P3(z.x+2,z2,hB),P3(z.x-2,z2,hB)]);
+        poly('#5d7088',[P3(z.x-4,zz,hA-2),P3(z.x+4,zz,hA-2),P3(z.x+4,z2,hB-2),P3(z.x-4,z2,hB-2)]);
+        poly(Math.floor(zz/SEG)%3?'#dfe9f3':'#ffffff',[P3(z.x-4,zz,hA),P3(z.x+4,zz,hA),P3(z.x+4,z2,hB),P3(z.x-4,z2,hB)])})}})}}
     else if(z.k==='log')items.push({z:z.y+5,f,d(){const p=P3(0,z.y);if(!p)return;clipTo(p,()=>{if(z.crack){poly('#33404f',[P3(-25,z.y-5),P3(345,z.y-5),P3(345,z.y+5),P3(-25,z.y+5)]);poly('#7c8ea6',[P3(-25,z.y-5),P3(345,z.y-5),P3(345,z.y-3),P3(-25,z.y-3)])}
       else{poly(C.log,[P3(-25,z.y),P3(345,z.y),P3(345,z.y,10),P3(-25,z.y,10)]);poly(C.dor,[P3(-25,z.y,10),P3(345,z.y,10),P3(345,z.y,7),P3(-25,z.y,7)]);poly(C.xor,[P3(-25,z.y),P3(345,z.y),P3(345,z.y,2),P3(-25,z.y,2)])}})}});
     else if(z.k==='gap')items.push({z:z.y-14,f,d(){const p=P3(0,z.y-14);if(!p)return;clipTo(p,()=>{const zf=z.y-14,zb=z.y+2,H=28;
@@ -306,7 +324,9 @@ function drawLid(){
     g.fillStyle='#0b0d12';g.beginPath();g.ellipse(p.x,p.y,58*s,70*s,0,Math.PI,0);g.fill();g.fillStyle=C.or;g.globalAlpha*=.25;g.beginPath();g.ellipse(p.x,p.y,30*s,34*s,0,Math.PI,0);g.fill()}});
   for(const q of parts)if(q.z>zMin)items.push({z:q.z,f:1,d(){const p=P3(q.x,q.z,q.h);if(p){g.globalAlpha=Math.min(1,q.l*2);const w=Math.max(1,2.2*p.s);g.fillStyle=q.c;g.fillRect(p.x-w/2,p.y-w/2,w,w)}}});
   items.push({z:st.y,f:1,d:drawSled});
-  items.sort((a,b)=>b.z-a.z);for(const it of items){g.globalAlpha=it.f;if(it.f>0)it.d()}g.globalAlpha=1;drawChaser();
+  items.sort((a,b)=>b.z-a.z);for(const it of items){g.globalAlpha=it.f;if(it.f>0)it.d()}g.globalAlpha=1;
+  if(st.v>270){const a=Math.min(.55,(st.v-270)/250);g.strokeStyle=`rgba(255,255,255,${a})`;g.lineWidth=1.5;for(let i=0;i<14;i++){const an=hsh(i*7.3+Math.floor(st.t*12))*6.283,r0=90+hsh(i*3.1+Math.floor(st.t*12))*60;g.beginPath();g.moveTo(160+Math.cos(an)*r0,HOR+30+Math.sin(an)*r0*.7);g.lineTo(160+Math.cos(an)*(r0+50),HOR+30+Math.sin(an)*(r0+50)*.7);g.stroke()}}
+  drawChaser();
   if(st.run&&st.d<170){const a=(1-st.d/170)*.35,gr=g.createLinearGradient(0,240,0,150);gr.addColorStop(0,`rgba(255,77,61,${a})`);gr.addColorStop(1,'rgba(255,77,61,0)');g.fillStyle=gr;g.fillRect(-4,150,328,94)}
   if(st.v>240){g.strokeStyle='rgba(255,255,255,.8)';g.globalAlpha=Math.min(.7,(st.v-240)/220);g.beginPath();for(let i=0;i<12;i++){const a=hsh(i+Math.floor(st.t*20)*13)*Math.PI*2,r0=120+hsh(i*7+Math.floor(st.t*20))*60;
     g.moveTo(160+Math.cos(a)*r0,HOR+40+Math.sin(a)*r0*.7);g.lineTo(160+Math.cos(a)*(r0+40),HOR+40+Math.sin(a)*(r0+40)*.7)}g.stroke();g.globalAlpha=1}
