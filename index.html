@@ -82,7 +82,7 @@ canvas{display:block;width:100%;image-rendering:pixelated;image-rendering:crisp-
     <div class="opts">
       <button id="oStart">New run <b>&#9654;</b></button>
       <button id="oTilt">Tilt steering <b id="vTilt">Off</b></button>
-      <button id="oChaser">Chaser <b id="vChaser">Frost beast</b></button>
+      <button id="oChaser">Chaser <b id="vChaser">Avalanche</b></button>
     </div>
   </div>
 </div>
@@ -130,7 +130,7 @@ const P={
 const SHARDS=HZ.filter(z=>z.k==='shard').length;
 // ---------- state ----------
 const st={run:false,over:'',cd:0,t:0,y:0,x:160,vx:0,v:150,d:300,air:0,grind:null,spin:0,spinQ:0,atk:0,atkCd:0,flareT:0,ember:0,airMax:1,big:0,rampT:0,stun:0,ice:0,cp:0,cpScore:0,cpShards:0,
- score:0,combo:0,comboT:0,shards:0,shake:0,flash:0,ctype:1,hi:0};
+ score:0,combo:0,comboT:0,shards:0,shake:0,flash:0,ctype:0,hi:0};
 const keys={left:0,right:0,gas:0,brake:0},jumpBuf={t:0},atkBuf={t:0},flareBuf={t:0};
 let best=null;try{best=JSON.parse(localStorage.getItem('sledgeBest')||'null')}catch(e){}
 const tilt={on:false,ok:false,zero:0,raw:0,cal:[]};let drag=null,sv=0;
