@@ -83,13 +83,13 @@ const P={
    add({k:'tree',x,y:yy});add({k:'tree',x:x+(L?-24:24),y:yy+6});add({k:'tree',x:x+(L?-48:48),y:yy-4});shard(x+(L?24:-24),yy)}return n*sp+30},
  forest(y,d){const n=9+Math.round(d*9),len=430;for(let i=0;i<n;i++)add({k:'tree',x:24+rnd()*272,y:y+rnd()*len});for(let i=0;i<3;i++)shard(40+rnd()*240,y+60+i*120);return len},
  canyon(y,d){const n=2+Math.round(d*2.4);let x=40+rnd()*200;for(let i=0;i<n;i++){const w=Math.max(34,60-d*24-rnd()*6);x=Math.max(16,Math.min(304-w,x+(rnd()-.5)*170));
-   add({k:'gap',x,w,y:y+i*(118-d*24)});shard(x+w/2,y+i*(118-d*24)+7)}return n*(118-d*24)+20},
- logs(y,d){const n=2+Math.round(d*1.6);for(let i=0;i<n;i++){add({k:'log',y:y+i*130,crack:rnd()<.5});shard(60+rnd()*200,y+i*130)}return n*130},
+   add({k:'gap',x,w,y:y+i*(170-d*25)});shard(x+w/2,y+i*(170-d*25)+7)}return n*(170-d*25)+20},
+ logs(y,d){const n=2+Math.round(d*1.6);for(let i=0;i<n;i++){{const c=rnd()<.3;add({k:'log',y:y+i*190,crack:c,v:c?0:(P.nv=(P.nv||0)+1)%3})}shard(60+rnd()*200,y+i*190)}return n*190},
  ice(y,d){const ht=170+d*60;add({k:'boost',x:150,y:y-34});add({k:'ice',x:22,y,w:276,ht});const r=3+Math.round(d*4);
    for(let i=0;i<r;i++)add({k:'rock',x:40+rnd()*240,y:y+25+rnd()*(ht-40)});for(let i=0;i<4;i++)shard(40+rnd()*240,y+20+i*ht/4);return ht+20},
- ramp(y,d){const x=40+rnd()*200;add({k:'ramp',x,y,w:40});add({k:'log',y:y+70,crack:true});
-   for(let i=0;i<4;i++)add({k:'rock',x:30+i*80+rnd()*30,y:y+110+rnd()*20});add({k:'tree',x:x+20+(rnd()<.5?-50:50),y:y+150});
-   for(let i=0;i<5;i++)shard(x+20,y+50+i*28);return 190},
+ ramp(y,d){const x=40+rnd()*200;add({k:'ramp',x,y,w:40});add({k:'log',y:y+80,crack:true});
+   for(let i=0;i<4;i++)add({k:'rock',x:30+i*80+rnd()*30,y:y+150+rnd()*20});add({k:'tree',x:x+20+(rnd()<.5?-50:50),y:y+200});
+   for(let i=0;i<5;i++)shard(x+20,y+50+i*28);return 240},
  rails(y,d){const x1=40+rnd()*90,x2=190+rnd()*90,l1=200+d*80;
    add({k:'rail',x:x1,y,len:l1});for(let i=0;i<6;i++)shard(x1,y+24+i*l1/6);
    add({k:'ramp',x:x2-20,y:y+50,w:40});add({k:'rail',x:x2,y:y+120,len:250});for(let i=0;i<5;i++)shard(x2,y+150+i*45);
@@ -102,7 +102,7 @@ const P={
  const names=Object.keys(P);
  while(y<9000){if(y>=nextCp){CPS.push(y+40);y+=110;nextCp+=3000;continue}
   let n;do n=names[Math.floor(rnd()*names.length)];while(n===last||(y<900&&(n==='canyon'||n==='lane')));last=n;
-  y+=P[n](y,Math.min(1,y/8000))+70+rnd()*40}
+  y+=P[n](y,Math.min(1,y/8000))+110+rnd()*50}
  LEN=y+60;HZ.sort((a,b)=>a.y-b.y)}
 const SHARDS=HZ.filter(z=>z.k==='shard').length;
 // ---------- state ----------
@@ -172,7 +172,7 @@ function step(dt){
     if(st.grind&&z.k!=='shard')continue;
     if(z.k==='tree'){if(dx<14&&Math.abs(st.y-z.y)<8)crash('Tree!');else if(cross&&dx<26&&st.stun<=0)bump('CLOSE',20+st.v*.08)}
     else if(z.k==='rock'){if(!inAir&&dx<14&&Math.abs(st.y-z.y)<7)crash('Rock!');else if(cross&&inAir&&dx<20)bump('OVER',30)}
-    else if(z.k==='log'&&cross){if(inAir)bump(z.crack?'CLEARED':'HOP',25);else crash(z.crack?'Fell in a crack':'Log! Jump it')}
+    else if(z.k==='log'&&cross){if(inAir)bump(z.crack?'CLEARED':'HOP',25);else crash(z.crack?'Fell in a crack':['Buried log! Jump it','Stones! Jump them','Snow ridge! Jump it'][z.v||0])}
     else if(z.k==='gap'&&cross){if(st.x-7<z.x||st.x+7>z.x+z.w)crash('Boulder!',z.y-16);else{const m=Math.min(st.x-7-z.x,z.x+z.w-st.x-7);
       bump(st.v>240?'THREADED!':m<6?'TIGHT':'THROUGH',30+(st.v>240?st.v*.4:0)+(m<6?40:0),st.v>240?C.pu:C.or)}}
     else if(z.k==='ramp'&&cross&&!inAir&&st.x>z.x-4&&st.x<z.x+z.w+4){st.air=st.airMax=.62;st.rampT=.16;sfx('jump')}
@@ -256,8 +256,11 @@ function drawShard(z){const b=Math.sin(st.t*5+z.y)*2,p=P3(z.x,z.y,12+b);if(!p)re
   g.fillStyle='rgba(255,179,71,.25)';g.beginPath();g.arc(p.x,p.y,8*s,0,7);g.fill();
   poly(C.dor,[{x:p.x,y:p.y-7*s},{x:p.x+4*s,y:p.y},{x:p.x,y:p.y+7*s},{x:p.x-4*s,y:p.y}]);poly(C.shard,[{x:p.x,y:p.y-7*s},{x:p.x+4*s,y:p.y},{x:p.x,y:p.y+3*s}]);}
 function drawSled(){const lift=(st.air>0?Math.sin((1-st.air/st.airMax)*Math.PI)*(st.airMax>1?34:13):0)+(st.grind?11:0);
-  const p=P3(st.x,st.y,lift),g0=P3(st.x,st.y,0);if(!p)return;SL.x=p.x;SL.y=p.y;const s=p.s;
-  g.fillStyle='rgba(50,90,140,.25)';g.beginPath();g.ellipse(g0.x,g0.y,(15-lift*.15)*s,4*s,0,0,7);g.fill();
+  const p=P3(st.x,st.y,lift),base=st.grind?10:0,g0=P3(st.x,st.y,base);if(!p)return;SL.x=p.x;SL.y=p.y;const s=p.s;
+  {// shadow: shrinks and fades the higher you are, so you can judge your height
+    const h=Math.max(0,lift-base),k=Math.max(.4,1-h/50),al=Math.max(.22,.6-h*.01);
+    g.fillStyle=`rgba(30,55,95,${al*.55})`;g.beginPath();g.ellipse(g0.x,g0.y,17*k*s,4.8*k*s,0,0,7);g.fill();
+    g.fillStyle=`rgba(30,55,95,${al})`;g.beginPath();g.ellipse(g0.x,g0.y,11*k*s,3*k*s,0,0,7);g.fill()}
   if(st.stun>0&&Math.floor(st.stun*16)%2)return;
   const tl=Math.max(-1,Math.min(1,st.vx/170));g.save();g.translate(p.x,p.y);g.rotate(st.grind?0:tl*.2-Math.atan(tb(st.y))*.9);{let c=Math.cos(st.spin*Math.PI/180);c=(c<0?-1:1)*Math.max(.15,Math.abs(c));g.scale(s*c,s)}
   const r=(c,x,y,w,hh)=>{g.fillStyle=c;g.fillRect(x,y,w,hh)};
@@ -318,7 +321,18 @@ function drawLid(){
         if(hsh(ci*2.7)<.18){const sd=hsh(ci*5.1)<.5?-1:1;poly('#4a2c14',[P3(z.x+sd*4,zz+3,7),P3(z.x+sd*15,zz+1,13),P3(z.x+sd*15,zz+3,14),P3(z.x+sd*4,zz+6,9)])}
         if(z2>=end){const q=P3(z.x,end,6);if(q){g.fillStyle='#3d2410';g.beginPath();g.arc(q.x,q.y,13*q.s,0,7);g.fill();g.fillStyle='#5a3a1c';for(let i=0;i<7;i++){const an=i*.9;g.fillRect(q.x+Math.cos(an)*10*q.s-q.s,q.y+Math.sin(an)*10*q.s-q.s,2.5*q.s,2.5*q.s)}}}})}})}}
     else if(z.k==='log')items.push({z:z.y+5,f,d(){const p=P3(0,z.y);if(!p)return;clipTo(p,()=>{if(z.crack){poly('#33404f',[P3(-25,z.y-5),P3(345,z.y-5),P3(345,z.y+5),P3(-25,z.y+5)]);poly('#7c8ea6',[P3(-25,z.y-5),P3(345,z.y-5),P3(345,z.y-3),P3(-25,z.y-3)])}
-      else{poly(C.log,[P3(-25,z.y),P3(345,z.y),P3(345,z.y,10),P3(-25,z.y,10)]);poly(C.dor,[P3(-25,z.y,10),P3(345,z.y,10),P3(345,z.y,7),P3(-25,z.y,7)]);poly(C.xor,[P3(-25,z.y),P3(345,z.y),P3(345,z.y,2),P3(-25,z.y,2)])}})}});
+      else if(!z.v){// a fallen trunk half buried in the snow
+        poly('#4a2c14',[P3(-25,z.y),P3(345,z.y),P3(345,z.y,7),P3(-25,z.y,7)]);poly('#7d4f27',[P3(-25,z.y,7),P3(345,z.y,7),P3(345,z.y+4,7),P3(-25,z.y+4,7)]);
+        for(let x=-20;x<345;x+=38){const w=10+hsh(z.y+x)*14,xx=x+hsh(x*1.3+z.y)*20;poly(C.wh,[P3(xx-w,z.y-3),P3(xx+w,z.y-3),P3(xx+w*.6,z.y+2,9),P3(xx-w*.6,z.y+2,9)]);poly(C.sh,[P3(xx-w,z.y-3),P3(xx+w,z.y-3),P3(xx+w*.8,z.y-1,3),P3(xx-w*.8,z.y-1,3)])}
+        for(let x=10;x<330;x+=70){const xx=x+hsh(z.y*.7+x)*40;poly('#4a2c14',[P3(xx,z.y,6),P3(xx+3,z.y,6),P3(xx+8,z.y+1,15),P3(xx+5,z.y+1,15)])}}
+      else if(z.v===1){// a row of low stones poking out of the snow
+        poly(C.sh,[P3(-25,z.y-2),P3(345,z.y-2),P3(345,z.y+3,3),P3(-25,z.y+3,3)]);
+        for(let x=-18,i=0;x<345;x+=17,i++){const q=P3(x+hsh(z.y+i)*6,z.y+(i%2)*2);if(q)drawRock({x:q.x,y:q.y,s:q.s*(.55+hsh(z.y*1.9+i)*.3)})}}
+      else{// a wind-blown snow ridge with an overhanging lip
+        poly('rgba(90,130,175,.35)',[P3(-25,z.y+6),P3(345,z.y+6),P3(345,z.y+14),P3(-25,z.y+14)]);
+        for(let x=-25;x<345;x+=20){const h1=9+hsh(z.y+x)*5,h2=9+hsh(z.y+x+20)*5;
+          poly('#8fa9c6',[P3(x,z.y-5),P3(x+20,z.y-5),P3(x+20,z.y,h2),P3(x,z.y,h1)]);poly(C.wh,[P3(x,z.y,h1),P3(x+20,z.y,h2),P3(x+20,z.y+6),P3(x,z.y+6)]);
+          poly('#ffffff',[P3(x,z.y-1,h1+1),P3(x+20,z.y-1,h2+1),P3(x+20,z.y+1,h2),P3(x,z.y+1,h1)])}}})}});
     else if(z.k==='gap')items.push({z:z.y-14,f,d(){const p=P3(0,z.y-6);if(!p)return;clipTo(p,()=>{
       // a pile of boulders each side; the biggest one marks the edge of the way through
       for(const [l,r,dir] of [[-60,z.x,1],[z.x+z.w,380,-1]]){const edge=dir>0?r:l,big=1.9;const list=[];
