@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Sledge Chase demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen&family=Space+Grotesk:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a toy you pick up and play, terse labels like the deck's own UI.
+   IDEA: the cyberdeck itself: lid screen on top, built-in screen below, keys under it.
+   PICTURE: the game, pixel-scaled, filling the lid; the chaser bar on the small screen.
+   COLOUR and TYPE: deck black housing, theme orange #ff8a1f + blue #5ec8ff, snow whites in the game; Silkscreen labels.
+   LAYOUT: one column, housing centred, controls big and thumb-reachable on a phone. */
+:root{color-scheme:light dark;--bg:light-dark(#d9dde3,#0b0c0e);--ink:light-dark(#15171a,#e9ecef);--or:#ff8a1f;--bl:#5ec8ff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Space Grotesk",system-ui,sans-serif;overflow-x:clip}
+main{max-width:560px;margin:0 auto;padding:14px 12px 28px}
+h1{font:400 22px/1.1 Silkscreen,monospace;margin:4px 2px 2px}
+.sub{margin:0 2px 12px;font-size:14px;opacity:.75}
+.deck{background:#16181b;border-radius:18px;padding:12px;box-shadow:0 10px 30px #0006,inset 0 1px 0 #ffffff14;color:#e9ecef}
+.lid{background:#000;border-radius:10px;padding:8px;border:2px solid #2a2d31}
+canvas{display:block;width:100%;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none}
+#lid{aspect-ratio:4/3}
+.hinge{height:10px;margin:8px 30px;border-radius:5px;background:linear-gradient(#2a2d31,#101113)}
+.base{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:10px;align-items:center}
+.small{background:#000;border-radius:6px;padding:5px;border:2px solid #2a2d31}
+#sm{aspect-ratio:240/135}
+.opts{display:grid;gap:6px;font:400 11px/1.2 Silkscreen,monospace}
+.opts button{font:inherit;color:#e9ecef;background:#24272b;border:1px solid #33373c;border-radius:8px;min-height:36px;padding:4px 8px;text-align:left;cursor:pointer}
+.opts button b{color:var(--or);font-weight:400;float:right}
+.pad{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:12px;user-select:none;-webkit-user-select:none}
+.k{font:400 15px/1 Silkscreen,monospace;color:#e9ecef;background:linear-gradient(#2c3035,#1d2024);border:1px solid #3a3f45;border-bottom-width:4px;border-radius:10px;min-height:64px;display:grid;place-items:center;touch-action:none;cursor:pointer}
+.k small{display:block;font-size:10px;opacity:.6;margin-top:4px}
+.k.on{background:#3b2a16;border-color:var(--or);color:var(--or);transform:translateY(2px);border-bottom-width:2px}
+.k:focus-visible,.opts button:focus-visible{outline:2px solid var(--bl);outline-offset:2px}
+#tiltmsg{font-size:13px;margin:10px 2px 0;min-height:20px;color:var(--ink);opacity:.8}
+.help{font-size:14px;margin:14px 2px 0;opacity:.85}
+.help b{font-family:Silkscreen,monospace;font-weight:400}
+@media(max-width:380px){.base{grid-template-columns:1fr}.k{min-height:58px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Sledge Chase</h1>
+<p class="sub">Phone mock-up of the Game Maker's second fight type (D38). Built to check the feel, not the real engine.</p>
+<div class="deck">
+  <div class="lid"><canvas id="lid" width="320" height="240"></canvas></div>
+  <div class="hinge"></div>
+  <div class="base">
+    <div class="small"><canvas id="sm" width="240" height="135"></canvas></div>
+    <div class="opts">
+      <button id="oStart">Start / restart <b>&#9654;</b></button>
+      <button id="oChaser">Chaser <b id="vChaser">Avalanche</b></button>
+      <button id="oTilt">Steer <b id="vTilt">Keys</b></button>
+    </div>
+  </div>
+  <div class="pad">
+    <div class="k" data-k="left">&#9664;<small>A</small></div>
+    <div class="k" data-k="right">&#9654;<small>D</small></div>
+    <div class="k" data-k="brake">S<small>brake</small></div>
+    <div class="k" data-k="gas">W<small>speed</small></div>
+    <div class="k" data-k="jump">J<small>jump</small></div>
+  </div>
+</div>
+<p id="tiltmsg"></p>
+<p class="help"><b>How to play:</b> stay ahead of the chaser and reach the cave. Faster pulls away but steers twitchier. Jump (J) logs and cracks; slow to under the marked speed for narrow gaps; don't linger on thin ice. Caught = back to the last checkpoint (blue flags). On a keyboard: A/D, W/S, J, Enter.</p>
+</main>
+<script>
+{
+const L=document.getElementById('lid'),g=L.getContext('2d');
+const S=document.getElementById('sm'),h=S.getContext('2d');
+const C={bg:'#000',or:'#ff8a1f',dor:'#b36012',xor:'#5c3008',bl:'#5ec8ff',dbl:'#2a6f99',pu:'#b388ff',dpu:'#5e4a8c',red:'#ff4d3d',wh:'#ffffff',
+ snow:'#e8f1fb',sh:'#c3d5ea',sh2:'#9fb7d3',ice:'#9fe0ff',ice2:'#6cc3ee',tree:'#2f6b4f',tree2:'#1f4a37',trunk:'#5c3a1e',rock:'#6b6f7a',rock2:'#474a52',log:'#7a4a24'};
+const LEN=7200,SLED_Y=64,CPS=[2400,4800];
+// seeded hazard layout, fixed for every run
+let seed=7;const rnd=()=>((seed=(seed*1103515245+12345)&0x7fffffff)/0x7fffffff);
+const HZ=[];
+for(let y=340;y<LEN-260;){
+  if(CPS.some(c=>Math.abs(c-y)<90)){y+=60;continue}
+  const r=rnd(),p=y/LEN;
+  if(r<.30)HZ.push({k:'tree',x:30+rnd()*260,y});
+  else if(r<.48)HZ.push({k:'rock',x:30+rnd()*260,y});
+  else if(r<.63){const w=80+rnd()*50;HZ.push({k:'ice',x:20+rnd()*(280-w),y,w,ht:46})}
+  else if(r<.80){const gx=50+rnd()*170;HZ.push({k:'gap',x:gx,y,w:64-p*8,max:135})}
+  else HZ.push({k:'log',x:0,y,crack:rnd()<.5});
+  if(r<.30&&rnd()<.6)HZ.push({k:'tree',x:30+rnd()*260,y:y+30+rnd()*30});
+  y+=125+rnd()*70-p*35;
+}
+const st={run:false,over:'',t:0,y:0,x:160,vx:0,v:120,d:260,air:0,stun:0,ice:0,cp:0,best:null,shake:0,msg:'',msgT:0,ctype:0,flash:0};
+const keys={left:0,right:0,gas:0,brake:0,jump:0};
+let steerMode='keys',tilt={ok:false,zero:0,raw:0,sm:0,last:0,cal:[],calT:0};
+function reset(fromCp){
+  const y=fromCp?st.cp:0;Object.assign(st,{run:true,over:'',y,x:160,vx:0,v:120,d:260,air:0,stun:0,ice:0,shake:0,msg:fromCp?'Back to checkpoint':'GO!',msgT:1.2});
+  if(!fromCp){st.cp=0;st.t=0}
+  if(steerMode==='tilt'){tilt.cal=[];tilt.calT=1;st.msg='Hold flat...';st.msgT=1}
+}
+function crash(why){if(st.stun>0)return;st.stun=.7;st.v=Math.max(40,st.v*.35);st.vx*=-.3;st.msg=why;st.msgT=1;st.flash=.25;buzz(90)}
+function buzz(f){try{if(!ac)return;const o=ac.createOscillator(),q=ac.createGain();o.type='square';o.frequency.value=f;q.gain.value=.05;o.connect(q).connect(ac.destination);o.start();q.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+.25);o.stop(ac.currentTime+.26)}catch(e){}}
+let ac=null;
+function steerValue(){
+  if(steerMode==='tilt'&&tilt.ok){let s=(tilt.sm-tilt.zero)/22;if(Math.abs(s)<.08)s=0;return Math.max(-1,Math.min(1,s))}
+  return (keys.right?1:0)-(keys.left?1:0);
+}
+let sv=0;
+function step(dt){
+  if(tilt.calT>0){tilt.calT-=dt;if(tilt.ok)tilt.cal.push(tilt.raw);if(tilt.calT<=0&&tilt.cal.length){tilt.zero=tilt.cal.reduce((a,b)=>a+b,0)/tilt.cal.length;st.msg='GO!';st.msgT=.8}return}
+  st.t+=dt;
+  // speed: W/S always work; drifts back toward cruise
+  const cruise=125;
+  if(keys.gas)st.v+=95*dt;else if(keys.brake)st.v-=150*dt;else st.v+=(cruise-st.v)*.6*dt;
+  if(st.stun>0){st.stun-=dt;st.v=Math.min(st.v,70)}
+  st.v=Math.max(45,Math.min(230,st.v));
+  // steering: response grows with speed, grip falls with speed -> twitchier when fast
+  const target=steerValue();sv+=(target-sv)*Math.min(1,dt*(steerMode==='keys'?10:30));
+  const reach=70+st.v*.75,grip=7.5-st.v*.022;
+  st.vx+=(sv*reach-st.vx)*Math.min(1,grip*dt);
+  st.x+=st.vx*dt;
+  if(st.x<14){st.x=14;st.vx=Math.abs(st.vx)*.4;crash('Hit the edge')}
+  if(st.x>306){st.x=306;st.vx=-Math.abs(st.vx)*.4;crash('Hit the edge')}
+  if(keys.jump&&st.air<=0&&st.stun<=0){st.air=.55;keys.jump=0;buzz(520)}
+  if(st.air>0)st.air-=dt;
+  const py=st.y;st.y+=st.v*dt;
+  // hazards
+  let onIce=false;
+  for(const z of HZ){
+    if(z.y>st.y+40)break;if(z.y<st.y-60)continue;
+    const crossed=py<z.y&&st.y>=z.y;
+    if(z.k==='tree'&&Math.abs(st.x-z.x)<13&&Math.abs(st.y-z.y)<10)crash('Tree!');
+    else if(z.k==='rock'&&st.air<=0&&Math.abs(st.x-z.x)<12&&Math.abs(st.y-z.y)<8)crash('Rock!');
+    else if(z.k==='log'&&crossed&&st.air<=0)crash(z.crack?'Fell in a crack':'Hit a log - jump!');
+    else if(z.k==='gap'&&crossed){if(st.x<z.x+6||st.x>z.x+z.w-6)crash('Missed the gap');else if(st.v>z.max)crash('Too fast for the gap')}
+    else if(z.k==='ice'&&st.air<=0&&st.x>z.x&&st.x<z.x+z.w&&st.y>z.y&&st.y<z.y+z.ht)onIce=true;
+  }
+  if(onIce){st.ice+=dt;if(st.ice>.62){st.ice=0;crash('The ice cracked')}}else st.ice=Math.max(0,st.ice-dt*2);
+  for(const c of CPS)if(py<c&&st.y>=c&&st.cp<c){st.cp=c;st.msg='Checkpoint';st.msgT=1;buzz(880)}
+  // chaser: gets faster down the slope
+  const cs=128+38*(st.y/LEN);st.d+=(st.v-cs)*dt;st.d=Math.min(st.d,420);
+  if(st.d<=0){st.run=false;st.over='caught';buzz(60);return}
+  if(st.y>=LEN){st.run=false;st.over='escaped';if(!st.best||st.t<st.best)st.best=st.t;buzz(1046);return}
+  if(st.msgT>0)st.msgT-=dt;if(st.flash>0)st.flash-=dt;
+}
+// ---------- drawing ----------
+function px(c,x,y,w,hh){g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(hh))}
+function txt(ctx,s,x,y,c,sz,al){ctx.font=`${sz||8}px Silkscreen,monospace`;ctx.textAlign=al||'left';ctx.fillStyle='#000';ctx.fillText(s,x+1,y+1);ctx.fillStyle=c;ctx.fillText(s,x,y)}
+function drawLid(){
+  const cam=st.y-SLED_Y;
+  px(C.snow,0,0,320,240);
+  // snow streaks scroll with the slope
+  for(let i=0;i<26;i++){const yy=((i*53-cam*1)%260+260)%260-10,xx=(i*97)%320;px(C.sh,xx,yy,18+(i%3)*8,1)}
+  px(C.sh2,0,0,6,240);px(C.sh2,314,0,6,240);
+  for(const c of CPS){const yy=c-cam;if(yy>-20&&yy<250){px(C.dbl,0,yy,320,1);px(C.bl,8,yy-14,2,14);px(C.bl,10,yy-14,9,6);px(C.bl,302,yy-14,2,14);px(C.bl,304,yy-14,9,6)}}
+  const ey=LEN-cam;if(ey<260){px(C.sh2,0,ey,320,260);px('#3b4252',110,ey+6,100,60);px('#000',126,ey+16,68,60);txt(g,'CAVE',160,ey-6,C.dbl,8,'center')}
+  for(const z of HZ){const yy=z.y-cam;if(yy<-40||yy>270)continue;
+    if(z.k==='ice'){px(C.ice,z.x,yy,z.w,z.ht);px(C.ice2,z.x+6,yy+8,z.w*.4,1);px(C.ice2,z.x+z.w*.5,yy+24,z.w*.35,1);px(C.wh,z.x+4,yy+3,12,1)}
+    else if(z.k==='log'){if(z.crack){px('#7c8ea6',0,yy-3,320,6);for(let i=0;i<320;i+=22)px('#2b3442',i+(i%44?4:0),yy-2,14,4)}else{px(C.log,0,yy-4,320,8);px(C.xor,0,yy+2,320,2);for(let i=10;i<320;i+=40)px(C.dor,i,yy-3,2,6)}}
+    else if(z.k==='gap'){px(C.rock2,6,yy-6,z.x-6,12);px(C.rock2,z.x+z.w,yy-6,314-z.x-z.w,12);px(C.rock,6,yy-6,z.x-6,3);px(C.rock,z.x+z.w,yy-6,314-z.x-z.w,3);txt(g,'MAX '+z.max,z.x+z.w/2,yy-10,C.red,8,'center')}
+  }
+  // sled shadow and sled
+  const sx=st.x,sy=SLED_Y,lift=st.air>0?Math.sin((st.air/.55)*Math.PI)*10:0;
+  g.fillStyle='#0002';g.beginPath();g.ellipse(sx,sy+6,9,3,0,0,7);g.fill();
+  const blink=st.stun>0&&Math.floor(st.stun*14)%2;
+  if(!blink){const tl=Math.max(-1,Math.min(1,st.vx/120));
+    px(C.dor,sx-8,sy-6-lift,16,12);px(C.or,sx-7,sy-7-lift,14,9);px(C.xor,sx-9,sy+5-lift,18,2);
+    px('#264d7a',sx-4+tl*2,sy-15-lift,8,9);px('#f1c7a0',sx-3+tl*2,sy-19-lift,6,5);px(C.red,sx-4+tl*2,sy-21-lift,8,3);px(C.red,sx+4+tl*2,sy-15-lift,4,2)}
+  // trees and rocks drawn after the sled when below it so they overlap right
+  for(const z of HZ){const yy=z.y-cam;if(yy<-40||yy>270)continue;
+    if(z.k==='tree'){px(C.trunk,z.x-2,yy-2,4,6);g.fillStyle=C.tree2;g.beginPath();g.moveTo(z.x,yy-26);g.lineTo(z.x+12,yy);g.lineTo(z.x-12,yy);g.fill();g.fillStyle=C.tree;g.beginPath();g.moveTo(z.x,yy-26);g.lineTo(z.x+5,yy-2);g.lineTo(z.x-10,yy-2);g.fill();px(C.wh,z.x-3,yy-22,5,2)}
+    else if(z.k==='rock'){px(C.rock2,z.x-10,yy-6,20,10);px(C.rock,z.x-8,yy-8,14,8);px('#9aa0ab',z.x-6,yy-8,6,2)}
+  }
+  // the chaser: above the sled, closer = lower on screen
+  const cy=SLED_Y-st.d*.42;
+  if(cy>-40){
+    if(st.ctype===0){const top=cy-60;g.fillStyle=C.wh;g.fillRect(0,0,320,Math.max(0,cy-6));
+      for(let x=0;x<320;x+=16){const b=Math.sin(x*.21+st.t*9)*5;px(C.wh,x,cy-14+b,18,14);px(C.sh,x+3,cy-4+b,10,4)}
+      for(let i=0;i<12;i++){const xx=(i*41+st.t*60)%320;px(C.wh,xx,cy+4+((i*7+st.t*40)%16),3,3)}}
+    else{const bx=Math.max(30,Math.min(290,st.x+Math.sin(st.t*2)*30));
+      px(C.dpu,bx-26,cy-40,52,34);px(C.pu,bx-22,cy-44,44,30);px(C.dpu,bx-34,cy-20,12,20);px(C.dpu,bx+22,cy-20,12,20);
+      px(C.wh,bx-34,cy,4,5);px(C.wh,bx-28,cy,4,5);px(C.wh,bx+24,cy,4,5);px(C.wh,bx+30,cy,4,5);
+      px(C.bl,bx-14,cy-34,8,6);px(C.bl,bx+6,cy-34,8,6);px('#000',bx-10,cy-32,3,3);px('#000',bx+10,cy-32,3,3);px(C.wh,bx-12,cy-20,24,4)}
+  }
+  if(st.flash>0){g.fillStyle='rgba(255,77,61,.25)';g.fillRect(0,0,320,240)}
+  // HUD
+  px('rgba(0,0,0,.55)',0,226,320,14);txt(g,`${Math.round(st.v)} km/h`,6,236,st.v>200?C.red:C.or,8);
+  txt(g,`${Math.round(st.y/LEN*100)}%`,314,236,C.bl,8,'right');
+  if(st.ice>0){px('#000',120,229,80,6);px(C.ice2,121,230,78*(st.ice/.62),4)}
+  if(st.msgT>0&&st.msg)txt(g,st.msg,160,128,C.or,16,'center');
+  if(tilt.calT>0)txt(g,'Hold the phone flat',160,150,C.bl,8,'center');
+  if(!st.run){g.fillStyle='rgba(0,0,0,.6)';g.fillRect(0,0,320,240);
+    if(st.over==='escaped'){txt(g,'ESCAPED!',160,96,C.bl,24,'center');txt(g,`Time ${st.t.toFixed(1)} s   Best ${st.best.toFixed(1)} s`,160,124,C.wh,8,'center');txt(g,'Tap Start or press Enter',160,150,C.or,8,'center')}
+    else if(st.over==='caught'){txt(g,'CAUGHT',160,96,C.red,24,'center');txt(g,st.cp?'Tap the screen: back to the checkpoint':'Tap the screen to try again',160,128,C.wh,8,'center')}
+    else{txt(g,'SLEDGE CHASE',160,90,C.or,24,'center');txt(g,'Escape down the slope to the cave',160,116,C.wh,8,'center');txt(g,'Tap the screen to start',160,146,C.bl,8,'center')}}
+}
+function drawSmall(){
+  h.fillStyle='#000';h.fillRect(0,0,240,135);
+  const close=st.run?Math.max(0,1-st.d/260):0,amp=close>.55?(close-.55)*14:0;
+  const ox=(Math.random()-.5)*amp,oy=(Math.random()-.5)*amp;
+  h.save();h.translate(ox,oy);
+  txt(h,st.ctype?'FROST BEAST':'AVALANCHE',10,20,close>.75?C.red:C.or,8);
+  txt(h,`${Math.max(0,Math.round(st.d/4))} m`,230,20,C.wh,8,'right');
+  const f=Math.max(0,Math.min(1,st.d/420));
+  h.fillStyle='#24272b';h.fillRect(10,32,220,22);
+  const col=f<.2?C.red:f<.45?C.or:C.bl;h.fillStyle=col;h.fillRect(12,34,Math.round(216*f),18);
+  for(let i=1;i<10;i++){h.fillStyle='#000';h.fillRect(10+i*22,32,2,22)}
+  txt(h,'CHASER',10,70,'#8a8f96',8);txt(h,'YOU',230,70,'#8a8f96',8,'right');
+  h.restore();
+  // progress strip with checkpoints
+  h.fillStyle='#24272b';h.fillRect(10,92,220,6);h.fillStyle=C.dbl;for(const c of CPS)h.fillRect(10+220*c/LEN,88,2,14);
+  h.fillStyle=C.or;h.fillRect(10+Math.min(214,220*st.y/LEN),88,6,14);
+  txt(h,'SLOPE',10,118,'#8a8f96',8);txt(h,steerMode==='tilt'?(tilt.ok?'TILT':'TILT: none'):'KEYS',230,118,C.bl,8,'right');
+}
+// ---------- input ----------
+const map={a:'left',arrowleft:'left',d:'right',arrowright:'right',w:'gas',arrowup:'gas',s:'brake',arrowdown:'brake',j:'jump',' ':'jump'};
+function setKey(k,v){if(k==='jump'){if(v)keys.jump=1}else keys[k]=v;document.querySelectorAll(`.k[data-k="${k}"]`).forEach(e=>e.classList.toggle('on',!!v))}
+addEventListener('keydown',e=>{const k=map[e.key.toLowerCase()];if(k){setKey(k,1);e.preventDefault()}if(e.key==='Enter')go()});
+addEventListener('keyup',e=>{const k=map[e.key.toLowerCase()];if(k)setKey(k,0)});
+document.querySelectorAll('.k').forEach(el=>{const k=el.dataset.k;
+  el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture?.(e.pointerId);audio();setKey(k,1)});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(t=>el.addEventListener(t,()=>setKey(k,0)))});
+function audio(){if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}}
+function go(){audio();if(!st.run)reset(st.over==='caught'&&st.cp>0)}
+L.addEventListener('pointerdown',e=>{e.preventDefault();go()});
+document.getElementById('oStart').onclick=()=>{audio();reset(false)};
+document.getElementById('oChaser').onclick=()=>{st.ctype^=1;document.getElementById('vChaser').textContent=st.ctype?'Frost beast':'Avalanche'};
+const tm=document.getElementById('tiltmsg');
+document.getElementById('oTilt').onclick=async()=>{
+  if(steerMode==='tilt'){steerMode='keys';document.getElementById('vTilt').textContent='Keys';tm.textContent='Key-only mode: steer with the arrow buttons or A/D.';return}
+  steerMode='tilt';document.getElementById('vTilt').textContent='Tilt';
+  try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function'){const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted')throw 0}}catch(e){}
+  tm.textContent='Tilt on: hold the phone flat for a second when the run starts. W/S/J still work.';
+  setTimeout(()=>{if(steerMode==='tilt'&&!tilt.ok){tm.textContent='No tilt readings from this browser (inside the claude.ai viewer the sensor is blocked: open the GitHub Pages link instead). Steering falls back to the arrow buttons. On the real deck the BMI270 does this.'}},1500);
+  if(st.run){tilt.cal=[];tilt.calT=1}
+};
+addEventListener('deviceorientation',e=>{if(e.gamma==null)return;tilt.ok=true;tilt.raw=e.gamma;tilt.sm+=(e.gamma-tilt.sm)*.25;tilt.last=performance.now()});
+// ---------- loop: fixed 60 Hz steps ----------
+let last=performance.now(),acc=0;
+function frame(now){acc+=Math.min(.1,(now-last)/1000);last=now;
+  while(acc>=1/60){if(st.run)step(1/60);acc-=1/60}
+  drawLid();drawSmall();requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
