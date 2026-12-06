@@ -140,7 +140,7 @@ function reset(fromCp){
   const y=fromCp?st.cp:0;
   Object.assign(st,{run:true,over:'',cd:1.4,y,x:160,vx:0,v:150,d:300,air:0,grind:null,spin:0,spinQ:0,atk:0,atkCd:0,flareT:0,ember:0,big:0,rampT:0,stun:0,ice:0,combo:0,comboT:0,shake:0,flash:0,hi:0});
   if(fromCp){st.score=st.cpScore;st.shards=st.cpShards}else{st.cp=0;st.t=0;st.score=0;st.shards=0;st.cpScore=0;st.cpShards=0}
-  for(const z of HZ){if(z.k==='shard'&&z.y>=y)z.got=0;if(z.k==='frost'&&z.y>=y-60){z.alive=1;z.x=z.x0}}
+  for(const z of HZ){if(z.k==='shard'&&z.y>=y)z.got=0;if(z.k==='frost'&&z.y>=y-60){z.alive=1;z.x=z.x0;z.rise=0}}
   parts.length=pops.length=trail.length=0;tilt.cal=[];sv=0;cam.x=st.x;cam.y=hy(y)+CAMH;
 }
 const mult=()=>1+Math.min(8,st.combo)*.25;
@@ -178,9 +178,10 @@ function step(dt){
   if(flareBuf.t>0){flareBuf.t-=dt;if(st.ember>=1){flareBuf.t=0;st.ember=0;st.d=Math.min(460,st.d+150);st.flareT=1.2;pop('FLARE!',C.or,1);sfx('boost');st.shake=4}}
   if(st.flareT>0)st.flareT-=dt;
   for(let i=st.hi;i<HZ.length&&HZ[i].y<st.y+130;i++){const z=HZ[i];if(z.k!=='frost'||!z.alive)continue;const ah=z.y-st.y;
-    if(ah>0&&ah<120&&!st.grind){const d=st.x-z.x;z.lx=Math.sign(d);z.x+=z.lx*Math.min(Math.abs(d),z.sp*dt);z.x=Math.max(14,Math.min(306,z.x))}else z.lx=0;
+    if(ah>0&&ah<175)z.rise=Math.min(1,(z.rise||0)+dt*2.4);
+    if(ah>0&&ah<120&&!st.grind&&z.rise>=1){const d=st.x-z.x;z.lx=Math.sign(d);z.x+=z.lx*Math.min(Math.abs(d),z.sp*dt);z.x=Math.max(14,Math.min(306,z.x))}else z.lx=0;
     if(st.atk>0&&ah>-6&&ah<38&&Math.abs(st.x-z.x)<32){z.alive=0;st.ember=Math.min(1,st.ember+.15);st.v=Math.min(440,st.v+25);bump('SMASHED',60,C.or);sfx('smash');
-      for(let k=0;k<16;k++)spray(z.x,z.y,8,(Math.random()-.5)*140,st.v*.4,30+Math.random()*90,k%3?'#9aa3b2':'#c8f6ff')}}
+      for(let k=0;k<20;k++)spray(z.x,z.y,8+Math.random()*14,(Math.random()-.5)*160,st.v*.4,30+Math.random()*100,['#9cc9e6','#3a3f49','#c8d6e6','#5e5f66'][k%4])}}
   const tgt=steerIn();sv+=(tgt-sv)*Math.min(1,dt*(drag||tilt.on?40:16));
   const reach=150+st.v*.42;
   for(let i=st.hi;i<HZ.length&&HZ[i].y<st.y+40;i++){const z=HZ[i];if(z.k==='ice'&&ground&&!st.grind&&st.x>z.x&&st.x<z.x+z.w&&st.y>z.y&&st.y<z.y+z.ht)onIce=true}
@@ -286,14 +287,23 @@ function drawRock(p){const s=p.s,x=p.x,y=p.y;g.fillStyle='rgba(60,110,160,.18)';
   poly(C.rock2,[{x:x-13*s,y},{x:x-9*s,y:y-10*s},{x:x-1*s,y:y-15*s},{x:x+9*s,y:y-11*s},{x:x+13*s,y}]);
   poly(C.rock,[{x:x-9*s,y:y-10*s},{x:x-1*s,y:y-15*s},{x:x+9*s,y:y-11*s},{x:x+1*s,y:y-8*s}]);poly(C.wh,[{x:x-5*s,y:y-12*s},{x:x-1*s,y:y-15*s},{x:x+4*s,y:y-13*s}])}
 const glows=[],eyes=[];
-function drawFrost(p,z){const s=p.s*1.45,x=p.x,y=p.y,b=Math.sin(st.t*7+z.y)*1.2*s,ln=(z.lx||0)*4*s;
-  g.fillStyle='rgba(20,30,45,.35)';g.beginPath();g.ellipse(x,y,10*s,2.6*s,0,0,7);g.fill();
-  g.fillStyle='#5d6878';g.fillRect(x-5*s,y-8*s,2*s,8*s);g.fillRect(x+3*s,y-8*s,2*s,8*s);// legs
-  g.fillStyle='#8d99aa';g.fillRect(x-10*s+ln,y-20*s+b,2*s,17*s);g.fillRect(x+8*s+ln,y-20*s+b,2*s,17*s);// long arms
-  g.fillStyle='#aab6c6';g.beginPath();g.ellipse(x+ln*.5,y-15*s+b,8*s,9*s,0,0,7);g.fill();// hunched body
-  g.fillStyle='#c3cddb';g.beginPath();g.arc(x+ln,y-25*s+b,5*s,0,7);g.fill();
-  g.fillStyle='#1a1f28';g.fillRect(x+ln-3*s,y-26*s+b,2.4*s,2*s);g.fillRect(x+ln+.8*s,y-26*s+b,2.4*s,2*s);
-  eyes.push([x+ln-1.8*s,y-25*s+b,p.s],[x+ln+2*s,y-25*s+b,p.s])}
+function drawFrost(p,z){const s=p.s*1.45,x=p.x,y=p.y,R=z.rise||0,lu=z.lx||0,ln=lu*5*s,b=Math.sin(st.t*9+z.y)*R*s;
+  g.fillStyle='#c9d6e4';g.beginPath();g.ellipse(x,y,(12-5*R)*s,(4.5-2*R)*s,0,Math.PI,0);g.fill();g.fillStyle='#8fa3ba';g.fillRect(x-(12-5*R)*s,y-.6*s,(24-10*R)*s,1.2*s);// the snow it digs out of
+  if(R<.12){eyes.push([x-2*s,y-2.6*s,p.s],[x+2*s,y-2.6*s,p.s]);return}
+  const up=(1-R)*30*s;g.save();g.beginPath();g.rect(x-60*s,y-80*s,120*s,80*s-.5);g.clip();g.translate(0,up);
+  const st2=(a,c)=>{g.strokeStyle=c;g.lineWidth=Math.max(1,2*s);g.beginPath();g.moveTo(a[0],a[1]);for(let i=2;i<a.length;i+=2)g.lineTo(a[i],a[i+1]);g.stroke()};
+  st2([x-4*s,y-9*s,x-5*s-lu*2*s,y],'#22262d');st2([x+4*s,y-9*s,x+5*s-lu*2*s,y],'#22262d');// legs
+  const sh=ln*.4;// ragged coat with a torn hem
+  poly('#3a3f49',[{x:x-7*s+sh,y:y-22*s+b},{x:x+7*s+sh,y:y-22*s+b},{x:x+9*s,y:y-7*s},{x:x+6*s,y:y-9.5*s},{x:x+3.5*s,y:y-6*s},{x:x+.5*s,y:y-9*s},{x:x-2.5*s,y:y-5.5*s},{x:x-5.5*s,y:y-9*s},{x:x-9*s,y:y-6.5*s}]);
+  g.fillStyle='#2c3038';g.fillRect(x-1*s+sh,y-21*s+b,2*s,12*s);
+  g.fillStyle='#b9c8da';g.fillRect(x-7*s+sh,y-22*s+b,14*s,1.6*s);// frost crust on the shoulders
+  for(const [ox,hh] of [[-4.5,8],[-.5,13],[3.5,9]])poly('#9cc9e6',[{x:x+(ox-1.7)*s+sh,y:y-21*s+b},{x:x+ox*s+sh+lu*2*s,y:y-(21+hh)*s+b},{x:x+(ox+1.7)*s+sh,y:y-21*s+b}]);// ice spines
+  for(const sd of[-1,1]){const reach=lu?1:.25,hx=x+sd*(10+reach*5)*s+ln,hy=y-(7+reach*9)*s+b;st2([x+sd*6.5*s+sh,y-20*s+b,x+sd*(10+reach*2)*s+ln*.7,y-14*s+b,hx,hy],'#22262d');
+    g.fillStyle='#c8d6e6';g.fillRect(hx-1.6*s,hy-.6*s,1*s,2.4*s);g.fillRect(hx-.2*s,hy-.6*s,1*s,2.6*s);g.fillRect(hx+1.2*s,hy-.6*s,1*s,2.2*s)}// arms and claws
+  g.fillStyle='#2b2f37';g.beginPath();g.arc(x+ln,y-26*s+b,5.2*s,Math.PI*.9,Math.PI*2.1);g.fill();g.fillRect(x+ln-5.2*s,y-26*s+b,10.4*s,3*s);// hood
+  g.fillStyle='#8fa1b6';g.beginPath();g.ellipse(x+ln,y-25*s+b,3*s,3.4*s,0,0,7);g.fill();// pale frozen face
+  g.fillStyle='#0d1015';g.fillRect(x+ln-2.6*s,y-26.3*s+b,2.2*s,1.9*s);g.fillRect(x+ln+.4*s,y-26.3*s+b,2.2*s,1.9*s);g.fillRect(x+ln-1.3*s,y-23.2*s+b,2.6*s,1.1*s);
+  g.restore();eyes.push([x+ln-1.5*s,y-25.4*s+b+up,p.s],[x+ln+1.5*s,y-25.4*s+b+up,p.s])}
 // 8-bit light table: each colour has 7 darker versions (like a palette colormap); a 4x4 Bayer pattern picks between neighbours
 const BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>v/16);
 const LV=[[1.04,1,.9],[.85,.85,.9],[.69,.71,.79],[.53,.56,.65],[.39,.42,.51],[.27,.29,.37],[.17,.18,.25],[.09,.1,.14]];
@@ -330,14 +340,21 @@ let chEyes=null;const ash=[];for(let i=0;i<70;i++)ash.push({x:Math.random()*320,
 function drawChaser(){chEyes=null;const c=Math.max(0,Math.min(1,1-st.d/260));if(c<=0)return;
   // it rises from the bottom edge as it closes in; it never covers the slope ahead of the sled
   const top=240-c*(240-(SL.y-6));
-  if(st.ctype===0){g.fillStyle=C.wh;g.fillRect(-10,top+10,340,260);
-    for(let x=-14;x<346;x+=22){const b=Math.sin(x*.21+st.t*11)*(3+c*4);g.fillStyle=C.wh;g.beginPath();g.arc(x,top+12+b,15,0,7);g.fill();g.fillStyle=C.sh;g.fillRect(x-8,top+22+b,16,3)}
-    for(let i=0;i<18;i++){const xx=(i*47+st.t*110)%340-10,yy=top+4-((i*17+st.t*90)%(18+c*36));g.fillStyle=C.wh;g.fillRect(xx,yy,3,3)}}
+  if(st.ctype===0){g.fillStyle='#8e96a2';g.fillRect(-10,top+10,340,260);
+    for(let x=-14;x<346;x+=22){const b=Math.sin(x*.21+st.t*11)*(3+c*4);g.fillStyle=(x/22|0)%2?'#a7afba':'#99a1ad';g.beginPath();g.arc(x,top+12+b,15,0,7);g.fill();g.fillStyle='#6c7380';g.fillRect(x-8,top+22+b,16,3)}
+    for(let i=0;i<14;i++){const xx=(i*53+st.t*(60+i*9))%340-10,yy=top+14+((i*29+st.t*70)%60),rot=st.t*(3+i%4)+i;g.save();g.translate(xx,yy);g.rotate(rot);
+      if(i%3){g.fillStyle=i%2?'#3e434c':'#2c3037';g.fillRect(-4,-3,8,6)}else{g.fillStyle='#2a1e16';g.fillRect(-9,-1,18,2);g.fillRect(-3,-4,2,4)}g.restore()}// rocks and dead branches
+    for(let i=0;i<18;i++){const xx=(i*47+st.t*110)%340-10,yy=top+4-((i*17+st.t*90)%(18+c*36));g.fillStyle=i%3?'#a7afba':'#5e636c';g.fillRect(xx,yy,3,3)}}
   else{const bx=160+Math.sin(st.t*1.7)*60,hy2=top+6;
-    for(const sx of[-1,1]){const cx=160+sx*(118-c*20),cy=top-4+Math.sin(st.t*6+sx)*4;g.fillStyle=C.dpu;g.fillRect(cx-9,cy,18,260);g.fillStyle=C.wh;for(let k=0;k<3;k++)g.fillRect(cx-9+k*7,cy-7,4,8)}
-    g.fillStyle=C.dpu;g.beginPath();g.ellipse(bx,hy2+70,92,76,0,0,7);g.fill();g.fillStyle=C.pu;g.beginPath();g.ellipse(bx,hy2+62,76,58,0,0,7);g.fill();
-    chEyes=[bx-25,hy2+20];g.fillStyle=C.red;g.fillRect(bx-36,hy2+14,22,12);g.fillRect(bx+14,hy2+14,22,12);g.fillStyle='#000';g.fillRect(bx-28,hy2+17,6,6);g.fillRect(bx+22,hy2+17,6,6);
-    g.fillStyle=C.wh;for(let t=0;t<6;t++)g.fillRect(bx-32+t*11,hy2+38,6,9)}}
+    for(const sx of[-1,1]){const cx=160+sx*(118-c*20),cy=top-4+Math.sin(st.t*6+sx)*4;g.fillStyle='#14171d';g.fillRect(cx-9,cy,18,260);g.fillStyle='#3d5268';g.fillRect(cx-9,cy,3,260);
+      for(let k=0;k<3;k++)poly('#b9dcf0',[{x:cx-9+k*6,y:cy+2},{x:cx-7+k*6+sx,y:cy-11},{x:cx-4+k*6,y:cy+2}])}// ice claws
+    for(let i=-4;i<=4;i++){const xx=bx+i*19,base=hy2+14+Math.abs(i)*7,tip=hy2-12+Math.abs(i)*8-(i%2?0:10);poly(i%2?'#2c3c4e':'#3d5268',[{x:xx-8,y:base},{x:xx+(i>0?3:-3),y:tip},{x:xx+8,y:base}])}// spines of black ice
+    g.fillStyle='#0f1217';g.beginPath();g.ellipse(bx,hy2+70,92,76,0,0,7);g.fill();g.fillStyle='#181c24';g.beginPath();g.ellipse(bx,hy2+62,76,58,0,0,7);g.fill();
+    g.fillStyle='#3d5268';g.fillRect(bx-52,hy2+9,104,2);g.fillRect(bx-62,hy2+20,8,2);g.fillRect(bx+54,hy2+20,8,2);// frost on its brow
+    chEyes=[bx-25,hy2+20];g.fillStyle=C.red;g.fillRect(bx-35,hy2+17,20,6);g.fillRect(bx+15,hy2+17,20,6);
+    const open=4+Math.abs(Math.sin(st.t*3))*6*c;g.fillStyle='#3a0c08';g.beginPath();g.ellipse(bx,hy2+42,26,open+4,0,0,7);g.fill();// maw
+    for(let t=0;t<6;t++){poly('#cfe6f5',[{x:bx-24+t*9,y:hy2+38-open},{x:bx-20+t*9,y:hy2+44-open*.3},{x:bx-16+t*9,y:hy2+38-open}]);poly('#cfe6f5',[{x:bx-22+t*9,y:hy2+46+open},{x:bx-18+t*9,y:hy2+40+open*.3},{x:bx-14+t*9,y:hy2+46+open}])}}}
+
 function drawLid(){
   camZ=st.y-CAMD;buildEdges();
   g.save();if(st.shake>0)g.translate(R((Math.random()-.5)*st.shake),R((Math.random()-.5)*st.shake));
@@ -430,7 +447,7 @@ function drawLid(){
   if(st.atk>0){const pr=1-st.atk/.22,sc=SL.s||1,cx=SL.x,cy=SL.y-16*sc,a0=Math.PI*1.05,a1=a0+Math.PI*.9*pr,rr=28*sc;
     g.strokeStyle='#ffd23f';g.lineWidth=Math.max(1,2*sc);g.beginPath();g.arc(cx,cy,rr,a0,a1);g.stroke();g.strokeStyle='#ff8a1f';g.beginPath();g.arc(cx,cy,rr-2*sc,a0,a1);g.stroke();
     const lx=cx+Math.cos(a1)*rr,ly=cy+Math.sin(a1)*rr;ditherDisc(lx,ly,9*sc,'#ffb347',2);g.fillStyle='#fff3c4';g.fillRect(lx-2*sc,ly-2*sc,4*sc,4*sc)}
-  if(chEyes)for(const dx of[-1,1]){const x=chEyes[0]+25+dx*25,y=chEyes[1];ditherDisc(x,y,18,'#a01808',2);ditherDisc(x,y,11,'#ff3b2a',1);g.fillStyle='#ff4d3d';g.fillRect(x-11,y-6,22,12);g.fillStyle='#000';g.fillRect(x-3,y-3,6,6)}
+  if(chEyes)for(const dx of[-1,1]){const x=chEyes[0]+25+dx*25,y=chEyes[1];ditherDisc(x,y,18,'#a01808',2);ditherDisc(x,y,11,'#ff3b2a',1);g.fillStyle='#ff4d3d';g.fillRect(x-10,y-3,20,6);g.fillStyle='#ffd0c0';g.fillRect(x-1,y-3,2,6)}
   // falling ash (and a few drifting embers), rushing past with your speed
   {const sp=st.run?st.v/250:0;for(const a of ash){const dx=a.x-160,dy=a.y-(HOR+30);a.x+=(dx*.012*sp+Math.sin(st.t+a.y*.05)*.15)*a.z;a.y+=(a.e?-.25:.35*a.z)+dy*.012*sp*a.z;
     if(a.x<-5||a.x>325||a.y<-5||a.y>245){a.x=140+Math.random()*40+(Math.random()-.5)*200*(1-sp*.5);a.y=a.e?240:HOR+Math.random()*120*(1-Math.min(1,sp))}
