@@ -44,6 +44,17 @@ canvas{display:block;width:100%;image-rendering:pixelated;image-rendering:crisp-
 .help{font-size:14px;margin:12px 2px 0;opacity:.85}
 .help b{font-family:Silkscreen,monospace;font-weight:400}
 @media(max-width:380px){.base{grid-template-columns:1fr}}
+/* phone held sideways: the slope screen takes the full height, buttons fill the sides */
+@media (orientation:landscape) and (max-height:600px){
+  main{max-width:none;padding:4px 6px 20px}
+  h1,.sub,.hinge{display:none}
+  .deck{padding:4px;border-radius:12px;background:#111316}
+  .play{height:calc(100vh - 8px);height:calc(100dvh - 8px);grid-template-columns:minmax(64px,170px) auto minmax(64px,170px);justify-content:center;gap:6px}
+  .lid{height:100%;box-sizing:border-box;padding:3px;border-radius:8px;width:calc((100vh - 18px)*4/3 + 10px);width:calc((100dvh - 18px)*4/3 + 10px)}
+  #lid{height:100%;width:100%}
+  .side .k{font-size:14px;border-radius:12px}
+  .base{margin-top:8px;max-width:640px;margin-left:auto;margin-right:auto}
+}
 </style>
 </head>
 <body>
