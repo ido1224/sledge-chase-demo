@@ -302,7 +302,7 @@ function lightPass(){let id;try{id=g.getImageData(0,0,320,240)}catch(e){return}i
   const fl=(st.t%3.7<.06?.4:0)-(st.flareT>0?st.flareT*1.6:0),lr=st.atk>0?40:32;// the lamp stutters now and then; a swing or a flare lights things up
   for(let y=0;y<240;y++){const dy=y-ly,vy=(y-140)/120;for(let x=0;x<320;x++){const dx=(x-lx)/1.7,vx=(x-160)/160;
     let L=Math.sqrt(dx*dx+dy*dy)/lr+Math.max(0,vx*vx+vy*vy-.65)*2.2+fl;if(y<HOR-2)L=Math.min(L,1.6);
-    L=Math.floor(L+BAY[(y&3)*4+(x&3)]);if(L>7)L=7;const f=LV[L],i=(y*320+x)*4;
+    L=Math.floor(L+BAY[(y&3)*4+(x&3)]);if(L>7)L=7;else if(L<0)L=0;const f=LV[L],i=(y*320+x)*4;
     d[i]=d[i]*f[0];d[i+1]=d[i+1]*f[1];d[i+2]=d[i+2]*f[2];
     if(red>0){d[i]=d[i]+(140-d[i]*.4)*red;d[i+1]*=1-red*.6;d[i+2]*=1-red*.6}}}// palette tint toward red
   g.putImageData(id,0,0)}
@@ -502,12 +502,12 @@ addEventListener('deviceorientation',e=>{if(e.gamma==null)return;
 // ---------- loop ----------
 let last=performance.now(),acc=0;
 let hbT=0;const fBtn=document.querySelectorAll('.k[data-k=flare]')[0];
-function frame(now){acc+=Math.min(.1,(now-last)/1000);last=now;
+function frame(now){requestAnimationFrame(frame);acc+=Math.min(.1,(now-last)/1000);last=now;
   while(acc>=1/60){if(st.run)step(1/60);stepFx(1/60);acc-=1/60}
   if(wind)wind.gain.value=st.run&&st.cd<=0?Math.min(.09,st.v/4500):0;
   if(ac&&!ac.drone){try{const o=ac.createOscillator(),o2=ac.createOscillator(),f=ac.createBiquadFilter(),q=ac.createGain();o.type=o2.type='sawtooth';o.frequency.value=41;o2.frequency.value=41.6;f.type='lowpass';f.frequency.value=180;q.gain.value=.035;o.connect(f);o2.connect(f);f.connect(q).connect(ac.destination);o.start();o2.start();ac.drone=q}catch(e){}}
   if(ac&&st.run&&st.cd<=0&&st.d<200){const c=1-st.d/200,per=1/((5+c*5)/(2*Math.PI));hbT-=1/60;if(hbT<=0){hbT=per;try{tone('sine',70,38,.13,.05+c*.12);setTimeout(()=>ac&&tone('sine',60,35,.1,.03+c*.08),140)}catch(e){}}}
-  drawLid();drawSmall();if(fBtn)fBtn.classList.toggle('ready',st.ember>=1);requestAnimationFrame(frame)}
+  try{drawLid();drawSmall()}catch(e){console.error(e)}if(fBtn)fBtn.classList.toggle('ready',st.ember>=1)}
 requestAnimationFrame(frame);
 }
 </script>
