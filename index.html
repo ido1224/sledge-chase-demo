@@ -66,7 +66,7 @@ canvas{display:block;width:100%;image-rendering:pixelated;image-rendering:crisp-
   </div>
 </div>
 <p id="tiltmsg">Steer three ways: tilt (turn it on above), slide a finger on the slope screen, or the arrow buttons.</p>
-<p class="help"><b>Climb to the cave</b> before the chaser catches you. Push (W) to pull away; faster is riskier. Skim trees and thread gaps for <b>combo</b>, grab ember shards, hit blue boost pads. Jump logs and cracks; press JUMP right on a ramp's lip for <b>big air</b>. Ice is fast but slippery and cracks if you crawl over it. Ride into a <b>rail</b> or land on one to grind it (JUMP hops off). In the air, press JUMP to <b>spin</b>: land a clean 360/720 for points and speed, but land mid-spin and you crash. Keyboard: A/D, W/S, J, Enter.</p>
+<p class="help"><b>Race down to the cave</b> before the chaser catches you. Push (W) to pull away; faster is riskier. Skim trees and thread gaps for <b>combo</b>, grab ember shards, hit blue boost pads. Jump logs and cracks; press JUMP right on a ramp's lip for <b>big air</b>. Ice is fast but slippery and cracks if you crawl over it. Ride up the snow drift onto a <b>fallen tree</b>, or land on one, to grind it (JUMP hops off). In the air, press JUMP to <b>spin</b>: land a clean 360/720 for points and speed, but land mid-spin and you crash. Keyboard: A/D, W/S, J, Enter.</p>
 </main>
 <script>
 {
@@ -154,8 +154,8 @@ function step(dt){
   for(let i=st.hi;i<HZ.length&&HZ[i].y<st.y+40;i++){const z=HZ[i];if(z.k==='ice'&&ground&&!st.grind&&st.x>z.x&&st.x<z.x+z.w&&st.y>z.y&&st.y<z.y+z.ht)onIce=true}
   const k=!ground?3:onIce?2.2:22;st.vx+=(sv*reach*(ground?1:.6)-st.vx)*Math.min(1,k*dt);
   st.x+=st.grind?0:st.vx*dt;st.x-=st.grind?0:curve(st.y)*st.v*st.v*.012*dt*(ground?1:.5);if(ground&&!st.grind){st.x-=tb(st.y)*110*dt;st.v-=(hy0(st.y+6)-hy0(st.y-6))/12*220*dt*(st.y<LEN-200?1:0)}bgX+=curve(st.y)*st.v*dt*.9;
-  if(st.x<12){st.x=12;st.vx=Math.abs(st.vx)*.3;if(st.v>170)crash('Wall!')}
-  if(st.x>308){st.x=308;st.vx=-Math.abs(st.vx)*.3;if(st.v>170)crash('Wall!')}
+  if(st.x<12){st.x=12;st.vx=Math.abs(st.vx)*.3;if(Math.random()<.5)spray(12,st.y,2,60,st.v*.5,40,C.wh)}
+  if(st.x>308){st.x=308;st.vx=-Math.abs(st.vx)*.3;if(Math.random()<.5)spray(308,st.y,2,-60,st.v*.5,40,C.wh)}
   // jumping: a hop anywhere, big air off a ramp lip
   if(jumpBuf.t>0)jumpBuf.t-=dt;
   if(st.rampT>0){st.rampT-=dt;if(jumpBuf.t>0){jumpBuf.t=0;st.rampT=0;st.air=st.airMax=1.15;st.big=1;bump('BIG AIR',150,C.bl);sfx('jump',1)}}
@@ -163,17 +163,17 @@ function step(dt){
   if(st.air>0){if(jumpBuf.t>0&&st.rampT<=0&&st.air>.15&&st.spinQ-st.spin<200){jumpBuf.t=0;st.spinQ+=360;sfx('blip',900)}st.spin=Math.min(st.spinQ,st.spin+1000*dt)}
   if(st.air>0){st.air-=dt;if(st.air<=0){for(let i=0;i<10;i++)spray(st.x+(Math.random()-.5)*20,st.y,1,(Math.random()-.5)*120,st.v*.5,30+Math.random()*60,C.wh);if(st.big){st.big=0;bump('LANDED',80,C.bl)}
     if(st.spinQ>0){if(st.spin<st.spinQ-15)crash('Landed mid-spin');else{const n=st.spinQ/360;bump(n*360+'!',80+120*n*n,C.pu);st.v=Math.min(440,st.v+40*n);sfx('boost')}}st.spin=st.spinQ=0;
-    if(st.stun<=0)for(const R of RAILS)if(Math.abs(st.x-R.x)<11&&st.y>R.y+6&&st.y<R.y+R.len-10){st.grind=R;st.grindT=0;bump('RAIL',40,C.or);break}}}
+    if(st.stun<=0)for(const R of RAILS)if(Math.abs(st.x-R.x)<11&&st.y>R.y+6&&st.y<R.y+R.len-10){st.grind=R;st.grindT=0;bump('ON THE LOG',40,C.or);break}}}
   if(onIce){st.v+=35*dt;st.ice+=dt*(1.6-Math.min(1.2,st.v/250));if(st.ice>.8){st.ice=0;crash('The ice cracked')}}else st.ice=Math.max(0,st.ice-dt*2);
   const py=st.y;st.y+=st.v*dt;
   while(st.hi<HZ.length&&HZ[st.hi].y<st.y-80)st.hi++;
   for(let i=st.hi;i<HZ.length&&HZ[i].y<st.y+30;i++){const z=HZ[i],cross=py<z.y&&st.y>=z.y,dx=Math.abs(st.x-z.x),inAir=st.air>0;
-    if(z.k==='rail'){if(cross&&!inAir&&!st.grind&&st.stun<=0&&dx<11){st.grind=z;st.grindT=0;bump('RAIL',30,C.or);sfx('jump')}continue}
+    if(z.k==='rail'){if(cross&&!inAir&&!st.grind&&st.stun<=0&&dx<11){st.grind=z;st.grindT=0;bump('ON THE LOG',30,C.or);sfx('jump')}continue}
     if(st.grind&&z.k!=='shard')continue;
     if(z.k==='tree'){if(dx<14&&Math.abs(st.y-z.y)<8)crash('Tree!');else if(cross&&dx<26&&st.stun<=0)bump('CLOSE',20+st.v*.08)}
     else if(z.k==='rock'){if(!inAir&&dx<14&&Math.abs(st.y-z.y)<7)crash('Rock!');else if(cross&&inAir&&dx<20)bump('OVER',30)}
     else if(z.k==='log'&&cross){if(inAir)bump(z.crack?'CLEARED':'HOP',25);else crash(z.crack?'Fell in a crack':'Log! Jump it')}
-    else if(z.k==='gap'&&cross){if(st.x-7<z.x||st.x+7>z.x+z.w)crash('Rock wall!',z.y-16);else{const m=Math.min(st.x-7-z.x,z.x+z.w-st.x-7);
+    else if(z.k==='gap'&&cross){if(st.x-7<z.x||st.x+7>z.x+z.w)crash('Boulder!',z.y-16);else{const m=Math.min(st.x-7-z.x,z.x+z.w-st.x-7);
       bump(st.v>240?'THREADED!':m<6?'TIGHT':'THROUGH',30+(st.v>240?st.v*.4:0)+(m<6?40:0),st.v>240?C.pu:C.or)}}
     else if(z.k==='ramp'&&cross&&!inAir&&st.x>z.x-4&&st.x<z.x+z.w+4){st.air=st.airMax=.62;st.rampT=.16;sfx('jump')}
     else if(z.k==='boost'&&!inAir&&dx<13&&Math.abs(st.y-z.y)<14&&!z.hit){z.hit=1;st.v=Math.min(440,st.v+120);pop('BOOST',C.bl);sfx('boost')}
@@ -194,7 +194,7 @@ function step(dt){
 }
 function stepFx(dt){
   for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.x+=p.vx*dt;p.z+=p.vz*dt;p.h+=p.vh*dt;p.vh-=240*dt;if(p.h<0){p.h=0;p.vh=0;p.vx*=.85;p.vz*=.9}p.l-=dt;if(p.l<=0)parts.splice(i,1)}
-  cam.x+=(st.x*.7+48-cam.x)*Math.min(1,dt*5);cam.y+=(Math.max(hy(st.y-CAMD),hy(st.y))+CAMH-cam.y)*Math.min(1,dt*4);
+  cam.x+=(st.x*.7+48-cam.x)*Math.min(1,dt*5);cam.y+=(Math.max(hy(st.y-CAMD)-G*CAMD,hy(st.y))+CAMH-cam.y)*Math.min(1,dt*4);
   for(let i=pops.length-1;i>=0;i--){const p=pops[i];p.y-=22*dt;p.a-=dt*.9;if(p.a<=0)pops.splice(i,1)}
   if(st.shake>0)st.shake=Math.max(0,st.shake-dt*14);if(st.flash>0)st.flash-=dt;
 }
@@ -224,7 +224,9 @@ const HOR=74,F=168,CAMD=160,CAMH=100,SEG=10,NSEG=150;
 function hy0(z){return 34*Math.sin(z/420)+50*Math.sin(z/1150+1)+10*Math.sin(z/170)}
 const env=z=>Math.max(0,Math.min(1,(z-300)/500,(LEN-350-z)/400));
 const tb=z=>Math.tan(env(z)*(.2*Math.sin(z/760+.5)+.12*Math.sin(z/290)));
-const hy=z=>hy0(Math.min(z,LEN-200));
+const G=.25;// downhill grade
+const hy=z=>hy0(Math.min(z,LEN-200))-G*z;
+const sideH=dL=>{const a=Math.abs(dL)-178;return a>0?a*.55+Math.min(a,40)*.25:0};
 const curve=z=>z>LEN-400?0:.02*Math.sin(z/1300)+.011*Math.sin(z/520+2);
 const cam={x:160,y:CAMH};let camZ=0,bgX=0;const E=[];for(let i=0;i<=NSEG;i++)E.push({});
 const SL={x:160,y:185};
@@ -232,9 +234,9 @@ const hsh=n=>{const s=Math.sin(n*127.1+.5)*43758.5453;return s-Math.floor(s)};
 const CX=[-20,25,70,115,160,205,250,295,340];
 function buildEdges(){const base=Math.floor(camZ/SEG);let xo=0,dx=0;const mn=CX.map(()=>1e9);
   for(let k=0;k<=NSEG;k++){const e=E[k],z=(base+k)*SEG,dz=Math.max(2,z-camZ);
-    e.z=z;e.idx=base+k;e.xo=xo;e.s=F/dz;e.t=tb(z);e.sy=HOR+(cam.y-hy(z))*e.s;e.cx=160+(160+xo-cam.x)*e.s;for(let j=0;j<CX.length;j++)mn[j]=Math.min(mn[j],e.sy-(CX[j]-e.cx)*e.t);e.clip=mn.slice();xo+=dx;dx+=curve(z)}}
+    e.z=z;e.idx=base+k;e.xo=xo;e.s=F/dz;e.t=tb(z);e.sy=HOR+(cam.y-hy(z))*e.s;e.cx=160+(160+xo-cam.x)*e.s;for(let j=0;j<CX.length;j++){const dL=(CX[j]-e.cx)/e.s;mn[j]=Math.min(mn[j],e.sy-(dL*e.t+sideH(dL))*e.s)}e.clip=mn.slice();xo+=dx;dx+=curve(z)}}
 function P3(L,z,hh){const k=(z-E[0].z)/SEG,i=Math.floor(k);if(i<0||i>=NSEG)return null;const dz=z-camZ;if(dz<3)return null;
-  const a=E[i],b=E[i+1],t=k-i,s=F/dz,xo=a.xo+(b.xo-a.xo)*t,tt=a.t+(b.t-a.t)*t;return {x:160+(L+xo-cam.x)*s,y:HOR+(cam.y-hy(z)-(L-160)*tt-(hh||0))*s,s,clip:a.clip}}
+  const a=E[i],b=E[i+1],t=k-i,s=F/dz,xo=a.xo+(b.xo-a.xo)*t,tt=a.t+(b.t-a.t)*t;return {x:160+(L+xo-cam.x)*s,y:HOR+(cam.y-hy(z)-(L-160)*tt-sideH(L-160)-(hh||0))*s,s,clip:a.clip}}
 function poly(c,pts){if(pts.some(p=>!p))return;g.fillStyle=c;g.beginPath();g.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++)g.lineTo(pts[i].x,pts[i].y);g.closePath();g.fill()}
 function trap(c,x1,y1,w1,x2,y2,w2){g.fillStyle=c;g.beginPath();g.moveTo(x1-w1,y1);g.lineTo(x1+w1,y1);g.lineTo(x2+w2,y2);g.lineTo(x2-w2,y2);g.closePath();g.fill()}
 // clip to what is above the nearer ground's outline (banked, so sampled across the screen)
@@ -284,11 +286,18 @@ function drawLid(){
   for(const [k,c,cap,hb] of [[.3,'#b5cbe0','#f3f8fc',22],[.6,'#93afc9','#e8f0f8',12]]){const o=bgX*k,j0=Math.floor(o/70);
     for(let j=j0-2;j<j0+7;j++){const x=j*70-o,ph=hb+hsh(j*(k*10+1))*28,w=50+hsh(j+9)*30;g.fillStyle=c;g.beginPath();g.moveTo(x-w,HOR+4);g.lineTo(x,HOR-ph);g.lineTo(x+w,HOR+4);g.fill();
       g.fillStyle=cap;g.beginPath();g.moveTo(x-w*.28,HOR-ph*.72);g.lineTo(x,HOR-ph);g.lineTo(x+w*.28,HOR-ph*.72);g.fill()}}
+  // the valley floor far below: snowfields, a frozen lake, forest bands
+  g.fillStyle='#e3edf7';g.fillRect(-10,HOR,340,80);g.fillStyle='#cfe4f5';g.beginPath();g.ellipse(160-bgX*.05%40,HOR+16,70,6,0,0,7);g.fill();
+  for(const [yy,k,c] of [[HOR+5,.35,'#8fa9c0'],[HOR+11,.5,'#6f8ea9'],[HOR+24,.7,'#55758f']]){g.fillStyle=c;const o=bgX*k;
+    for(let j=Math.floor(o/9)-1;j<Math.floor(o/9)+40;j++){const x=j*9-o;if(hsh(j*1.3+k)<.35)continue;const h=3+hsh(j*2.1+k)*3*(1+k);g.beginPath();g.moveTo(x-2-k*2,yy);g.lineTo(x,yy-h);g.lineTo(x+2+k*2,yy);g.fill()}}
   // the slope, far to near
-  for(let k=NSEG-1;k>=0;k--){const a=E[k],b=E[k+1];if(Math.min(b.sy,a.sy)-Math.abs(b.t)*400>=242)continue;const alt=(a.idx>>2)&1;
+  for(let k=NSEG-1;k>=0;k--){const a=E[k],b=E[k+1];const alt=(a.idx>>2)&1;
     if(b.sy<a.sy){g.fillStyle=alt?'#f2f7fc':'#e8f0f8';g.fillRect(-10,Math.floor(b.sy),340,Math.ceil(a.sy-b.sy)+1)}
     const tq=(c,W)=>{g.fillStyle=c;g.beginPath();g.moveTo(a.cx-W*a.s,a.sy+W*a.t*a.s);g.lineTo(a.cx+W*a.s,a.sy-W*a.t*a.s);g.lineTo(b.cx+W*b.s,b.sy-W*b.t*b.s);g.lineTo(b.cx-W*b.s,b.sy+W*b.t*b.s);g.closePath();g.fill()};
-    tq(alt?'#eef4fb':'#e5edf7',520);tq(alt?'#c4d7ec':'#bcd1e8',188);tq(alt?'#e4eef9':'#dce8f5',160);tq(alt?'#cde5f8':'#c3dff5',58)}
+    tq(alt?'#eef4fb':'#e5edf7',190);tq(alt?'#c4d7ec':'#bcd1e8',188);tq(alt?'#e4eef9':'#dce8f5',160);tq(alt?'#cde5f8':'#c3dff5',58);
+    const gp=(e,dL)=>({x:e.cx+dL*e.s,y:e.sy-(dL*e.t+sideH(dL))*e.s});
+    for(const sd of[-1,1])for(const [w0,w1,c1,c2] of [[178,230,'#f4f8fd','#e9f1f9'],[230,420,sd<0?'#dbe7f3':'#eef4fa',sd<0?'#cfdeee':'#e4edf6'],[420,1100,sd<0?'#c9d9ea':'#e2ebf5',sd<0?'#bccfe3':'#d6e3f0']]){
+      const q=[gp(a,sd*w0),gp(a,sd*w1),gp(b,sd*w1),gp(b,sd*w0)];g.fillStyle=alt?c1:c2;g.beginPath();g.moveTo(q[0].x,q[0].y);for(let i=1;i<4;i++)g.lineTo(q[i].x,q[i].y);g.closePath();g.fill()}}
   const fg=g.createLinearGradient(0,HOR-4,0,HOR+34);fg.addColorStop(0,'rgba(236,244,251,.95)');fg.addColorStop(1,'rgba(236,244,251,0)');g.fillStyle=fg;g.fillRect(-10,HOR-4,340,38);
   // sled tracks on the snow
   g.strokeStyle='rgba(120,160,205,.55)';g.lineWidth=1;for(const o of[-7,7]){g.beginPath();let on=false;for(const t of trail){const p=t.g?P3(t.x+o,t.y,0):null;if(!p){on=false;continue}on?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y);on=true}g.stroke()}
@@ -300,21 +309,28 @@ function drawLid(){
     else if(z.k==='shard'){if(!z.got)items.push({z:z.y,f,d(){drawShard(z)}})}
     else if(z.k==='ice'){for(let zz=Math.max(z.y,zMin);zz<z.y+z.ht;zz+=SEG){const z2=Math.min(zz+SEG,z.y+z.ht),i=Math.floor(zz/SEG);
       items.push({z:z2+.01,f:fadeOf(zz),d(){const p=P3(z.x,zz);if(!p)return;clipTo(p,()=>{poly(i%5?C.ice:C.ice2,[p,P3(z.x+z.w,zz),P3(z.x+z.w,z2),P3(z.x,z2)])})}})}}
-    else if(z.k==='rail'){for(let zz=Math.max(z.y,zMin);zz<z.y+z.len;zz+=SEG){const z2=Math.min(zz+SEG,z.y+z.len),hA=Math.min(9,(zz-z.y)/16*9),hB=Math.min(9,(z2-z.y)/16*9);
+    else if(z.k==='rail'){const end=z.y+z.len;for(let zz=Math.max(z.y,zMin);zz<end;zz+=SEG){const z2=Math.min(zz+SEG,end),hA=zz-z.y<16?(zz-z.y)/16*10:10,hB=z2-z.y<16?(z2-z.y)/16*10:10,ci=Math.floor(zz/SEG);
       items.push({z:z2+.01,f:fadeOf(zz),d(){const p=P3(z.x,zz);if(!p)return;clipTo(p,()=>{
-        if(Math.floor(zz/40)!==Math.floor(z2/40))poly(C.rock2,[P3(z.x-2,z2),P3(z.x+2,z2),P3(z.x+2,z2,hB),P3(z.x-2,z2,hB)]);
-        poly('#5d7088',[P3(z.x-4,zz,hA-2),P3(z.x+4,zz,hA-2),P3(z.x+4,z2,hB-2),P3(z.x-4,z2,hB-2)]);
-        poly(Math.floor(zz/SEG)%3?'#dfe9f3':'#ffffff',[P3(z.x-4,zz,hA),P3(z.x+4,zz,hA),P3(z.x+4,z2,hB),P3(z.x-4,z2,hB)])})}})}}
+        if(zz-z.y<16){poly(C.wh,[P3(z.x-8,zz),P3(z.x+8,zz),P3(z.x+7,z2,hB+1),P3(z.x-7,z2,hB+1)]);return}// snow drift up onto the trunk
+        poly('#4a2c14',[P3(z.x-5,zz,hA-6),P3(z.x+5,zz,hA-6),P3(z.x+5,z2,hB-6),P3(z.x-5,z2,hB-6)]);
+        poly(ci%4?'#7d4f27':'#6a411f',[P3(z.x-4.5,zz,hA),P3(z.x+4.5,zz,hA),P3(z.x+4.5,z2,hB),P3(z.x-4.5,z2,hB)]);
+        if(hsh(ci)<.6)poly(C.wh,[P3(z.x-2,zz,hA+.6),P3(z.x+2,zz,hA+.6),P3(z.x+2,z2,hB+.6),P3(z.x-2,z2,hB+.6)]);
+        if(hsh(ci*2.7)<.18){const sd=hsh(ci*5.1)<.5?-1:1;poly('#4a2c14',[P3(z.x+sd*4,zz+3,7),P3(z.x+sd*15,zz+1,13),P3(z.x+sd*15,zz+3,14),P3(z.x+sd*4,zz+6,9)])}
+        if(z2>=end){const q=P3(z.x,end,6);if(q){g.fillStyle='#3d2410';g.beginPath();g.arc(q.x,q.y,13*q.s,0,7);g.fill();g.fillStyle='#5a3a1c';for(let i=0;i<7;i++){const an=i*.9;g.fillRect(q.x+Math.cos(an)*10*q.s-q.s,q.y+Math.sin(an)*10*q.s-q.s,2.5*q.s,2.5*q.s)}}}})}})}}
     else if(z.k==='log')items.push({z:z.y+5,f,d(){const p=P3(0,z.y);if(!p)return;clipTo(p,()=>{if(z.crack){poly('#33404f',[P3(-25,z.y-5),P3(345,z.y-5),P3(345,z.y+5),P3(-25,z.y+5)]);poly('#7c8ea6',[P3(-25,z.y-5),P3(345,z.y-5),P3(345,z.y-3),P3(-25,z.y-3)])}
       else{poly(C.log,[P3(-25,z.y),P3(345,z.y),P3(345,z.y,10),P3(-25,z.y,10)]);poly(C.dor,[P3(-25,z.y,10),P3(345,z.y,10),P3(345,z.y,7),P3(-25,z.y,7)]);poly(C.xor,[P3(-25,z.y),P3(345,z.y),P3(345,z.y,2),P3(-25,z.y,2)])}})}});
-    else if(z.k==='gap')items.push({z:z.y-14,f,d(){const p=P3(0,z.y-14);if(!p)return;clipTo(p,()=>{const zf=z.y-14,zb=z.y+2,H=28;
-      for(const [l,r,side] of [[-40,z.x,z.x],[z.x+z.w,360,z.x+z.w]]){poly(C.rock,[P3(side,zf),P3(side,zb),P3(side,zb,H),P3(side,zf,H)]);
-        poly(C.rock2,[P3(l,zf),P3(r,zf),P3(r,zf,H),P3(l,zf,H)]);poly(C.wh,[P3(l,zf,H),P3(r,zf,H),P3(r,zb,H),P3(l,zb,H)]);poly('#5a5f69',[P3(l,zf,H*.45),P3(r,zf,H*.45),P3(r,zf,H*.38),P3(l,zf,H*.38)])}})}});
+    else if(z.k==='gap')items.push({z:z.y-14,f,d(){const p=P3(0,z.y-6);if(!p)return;clipTo(p,()=>{
+      // a pile of boulders each side; the biggest one marks the edge of the way through
+      for(const [l,r,dir] of [[-60,z.x,1],[z.x+z.w,380,-1]]){const edge=dir>0?r:l,big=1.9;const list=[];
+        for(let xx=dir>0?l:r,i=0;dir>0?xx<edge-13*big*2:xx>edge+13*big*2;xx+=dir*20,i++)list.push([xx,z.y-10+hsh(z.y+i)*6,1.3+hsh(z.y*1.7+i)*.9]);
+        for(let i=0,n=list.length;i<n;i+=2)list.push([list[i][0]+dir*9,z.y+2,1+hsh(z.y+i*3.3)*.5]);
+        list.push([edge-dir*13*big,z.y-4,big]);list.sort((a,b)=>b[1]-a[1]);
+        for(const [x,y,sz] of list){const q=P3(x,y);if(q)drawRock({x:q.x,y:q.y,s:q.s*sz})}}})}});
     else if(z.k==='ramp')items.push({z:z.y+20,f,d(){const p=P3(z.x,z.y);if(!p)return;clipTo(p,()=>{const a=P3(z.x,z.y),b=P3(z.x+z.w,z.y),c=P3(z.x+z.w,z.y+20,14),e=P3(z.x,z.y+20,14);
       poly(C.sh2,[a,b,P3(z.x+z.w,z.y+20),P3(z.x,z.y+20)]);poly(C.wh,[a,b,c,e]);poly(C.bl,[e,c,P3(z.x+z.w,z.y+20,12),P3(z.x,z.y+20,12)])})}});
     else if(z.k==='boost')items.push({z:z.y+14,f,d(){const p=P3(z.x,z.y);if(!p)return;clipTo(p,()=>{const o=(st.t*30)%9;
       for(let j=0;j<3;j++){const zz=z.y-12+j*9+o;poly(j===2?C.wh:C.bl,[P3(z.x-11,zz),P3(z.x,zz+7),P3(z.x+11,zz),P3(z.x+11,zz+3),P3(z.x,zz+10),P3(z.x-11,zz+3)])}})}})}
-  for(let k=2;k<NSEG;k++){const e=E[k],n=e.idx;if(hsh(n)<.45){const L=hsh(n*3.1)<.5?-30-hsh(n*1.7)*230:350+hsh(n*2.3)*230,f=fadeOf(e.z),big=.9+hsh(n*5.3)*.6;
+  for(let k=2;k<NSEG;k++){const e=E[k],n=e.idx;for(const q of[0,1])if(hsh(n+q*91.7)<.55){const L=hsh(n*3.1+q)<.5?-28-hsh(n*1.7+q)*480:348+hsh(n*2.3+q)*480,f=fadeOf(e.z),big=.9+hsh(n*5.3+q)*.7;
     items.push({z:e.z,f,d(){const p=P3(L,e.z);p&&clipTo(p,()=>drawTree(p,big))}})}}
   for(const c of CPS)if(c>zMin&&c<zMax)items.push({z:c,f:fadeOf(c),d(){const p=P3(0,c);if(!p)return;clipTo(p,()=>{for(const L of[-8,328]){poly(C.dbl,[P3(L-2,c),P3(L+2,c),P3(L+2,c,62),P3(L-2,c,62)])}
     poly(C.bl,[P3(-8,c,62),P3(328,c,62),P3(328,c,50),P3(-8,c,50)]);const q=P3(160,c,56);if(q&&q.s>.25)txt(g,'CHECKPOINT',q.x,q.y+3*q.s,C.wh,8,'center')})}});
@@ -348,7 +364,7 @@ function drawLid(){
       const stars=(st.score>9000)+(st.score>16000)+(st.t<55);txt(g,'*'.repeat(stars+1).padEnd(4,'.'),160,148,C.or,16,'center');
       if(best)txt(g,`Best ${best.score}`,160,168,C.pu,8,'center');txt(g,'Tap to ride again',160,194,C.or,8,'center')}
     else if(st.over==='caught'){txt(g,'CAUGHT',160,96,C.red,24,'center');txt(g,st.cp?'Tap: back to the checkpoint':'Tap to try again',160,126,C.wh,8,'center')}
-    else{txt(g,'SLEDGE CHASE',160,80,C.or,24,'center');txt(g,'Climb to the cave. Don\'t look back.',160,106,C.wh,8,'center');
+    else{txt(g,'SLEDGE CHASE',160,80,C.or,24,'center');txt(g,'Race down to the cave. Don\'t look back.',160,106,C.wh,8,'center');
       txt(g,'Tap to start',160,140,C.bl,16,'center');if(best)txt(g,`Best ${best.score}`,160,168,C.pu,8,'center')}}
 }
 function drawSmall(){
