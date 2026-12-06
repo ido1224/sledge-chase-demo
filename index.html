@@ -145,7 +145,7 @@ function step(dt){
   const reach=150+st.v*.42;
   for(let i=st.hi;i<HZ.length&&HZ[i].y<st.y+40;i++){const z=HZ[i];if(z.k==='ice'&&ground&&st.x>z.x&&st.x<z.x+z.w&&st.y>z.y&&st.y<z.y+z.ht)onIce=true}
   const k=!ground?3:onIce?2.2:22;st.vx+=(sv*reach*(ground?1:.6)-st.vx)*Math.min(1,k*dt);
-  st.x+=st.vx*dt;st.x-=curve(st.y)*st.v*st.v*.012*dt*(ground?1:.5);bgX+=curve(st.y)*st.v*dt*.9;
+  st.x+=st.vx*dt;st.x-=curve(st.y)*st.v*st.v*.012*dt*(ground?1:.5);if(ground){st.x-=tb(st.y)*230*dt;st.v-=(hy0(st.y+6)-hy0(st.y-6))/12*420*dt*(st.y<LEN-200?1:0)}bgX+=curve(st.y)*st.v*dt*.9;
   if(st.x<12){st.x=12;st.vx=Math.abs(st.vx)*.3;if(st.v>120)crash('Wall!')}
   if(st.x>308){st.x=308;st.vx=-Math.abs(st.vx)*.3;if(st.v>120)crash('Wall!')}
   // jumping: a hop anywhere, big air off a ramp lip
@@ -208,20 +208,24 @@ function px(c,x,y,w,hh){g.fillStyle=c;g.fillRect(R(x),R(y),R(w),R(hh))}
 function txt(ctx,s,x,y,c,sz,al){ctx.font=`${sz||8}px Silkscreen,monospace`;ctx.textAlign=al||'left';ctx.fillStyle='#000';ctx.fillText(s,x+1,y+1);ctx.fillStyle=c;ctx.fillText(s,x,y)}
 // ---------- pseudo-3D chase camera (scaled sprites over a projected slope: fits the deck's 320x240 8-bit frame) ----------
 const HOR=74,F=168,CAMD=160,CAMH=100,SEG=10,NSEG=150;
-function hy0(z){return 26*Math.sin(z/420)+38*Math.sin(z/1150+1)+10*Math.sin(z/170)}
+function hy0(z){return 34*Math.sin(z/420)+50*Math.sin(z/1150+1)+10*Math.sin(z/170)}
+const env=z=>Math.max(0,Math.min(1,(z-300)/500,(LEN-350-z)/400));
+const tb=z=>Math.tan(env(z)*(.2*Math.sin(z/760+.5)+.12*Math.sin(z/290)));
 const hy=z=>hy0(Math.min(z,LEN-200));
 const curve=z=>z>LEN-400?0:.02*Math.sin(z/1300)+.011*Math.sin(z/520+2);
 const cam={x:160,y:CAMH};let camZ=0,bgX=0;const E=[];for(let i=0;i<=NSEG;i++)E.push({});
 const SL={x:160,y:185};
 const hsh=n=>{const s=Math.sin(n*127.1+.5)*43758.5453;return s-Math.floor(s)};
-function buildEdges(){const base=Math.floor(camZ/SEG);let xo=0,dx=0,mn=1e9;
+const CX=[-20,25,70,115,160,205,250,295,340];
+function buildEdges(){const base=Math.floor(camZ/SEG);let xo=0,dx=0;const mn=CX.map(()=>1e9);
   for(let k=0;k<=NSEG;k++){const e=E[k],z=(base+k)*SEG,dz=Math.max(2,z-camZ);
-    e.z=z;e.idx=base+k;e.xo=xo;e.s=F/dz;e.sy=HOR+(cam.y-hy(z))*e.s;e.cx=160+(160+xo-cam.x)*e.s;mn=Math.min(mn,e.sy);e.clip=mn;xo+=dx;dx+=curve(z)}}
+    e.z=z;e.idx=base+k;e.xo=xo;e.s=F/dz;e.t=tb(z);e.sy=HOR+(cam.y-hy(z))*e.s;e.cx=160+(160+xo-cam.x)*e.s;for(let j=0;j<CX.length;j++)mn[j]=Math.min(mn[j],e.sy-(CX[j]-e.cx)*e.t);e.clip=mn.slice();xo+=dx;dx+=curve(z)}}
 function P3(L,z,hh){const k=(z-E[0].z)/SEG,i=Math.floor(k);if(i<0||i>=NSEG)return null;const dz=z-camZ;if(dz<3)return null;
-  const a=E[i],b=E[i+1],t=k-i,s=F/dz,xo=a.xo+(b.xo-a.xo)*t;return {x:160+(L+xo-cam.x)*s,y:HOR+(cam.y-hy(z)-(hh||0))*s,s,clip:a.clip}}
+  const a=E[i],b=E[i+1],t=k-i,s=F/dz,xo=a.xo+(b.xo-a.xo)*t,tt=a.t+(b.t-a.t)*t;return {x:160+(L+xo-cam.x)*s,y:HOR+(cam.y-hy(z)-(L-160)*tt-(hh||0))*s,s,clip:a.clip}}
 function poly(c,pts){if(pts.some(p=>!p))return;g.fillStyle=c;g.beginPath();g.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++)g.lineTo(pts[i].x,pts[i].y);g.closePath();g.fill()}
 function trap(c,x1,y1,w1,x2,y2,w2){g.fillStyle=c;g.beginPath();g.moveTo(x1-w1,y1);g.lineTo(x1+w1,y1);g.lineTo(x2+w2,y2);g.lineTo(x2-w2,y2);g.closePath();g.fill()}
-function clipTo(p,fn){if(p.clip<240){g.save();g.beginPath();g.rect(-20,-60,360,p.clip+60);g.clip();fn();g.restore()}else fn()}
+// clip to what is above the nearer ground's outline (banked, so sampled across the screen)
+function clipTo(p,fn){const c=p.clip;if(Math.min(...c)<240){g.save();g.beginPath();g.moveTo(-20,-60);g.lineTo(340,-60);for(let j=CX.length-1;j>=0;j--)g.lineTo(CX[j],c[j]);g.closePath();g.clip();fn();g.restore()}else fn()}
 const fadeOf=z=>Math.max(0,Math.min(1,(1-(z-camZ)/(NSEG*SEG))*2.6));
 function drawTree(p,k){const s=p.s*(k||1),x=p.x,y=p.y;
   g.fillStyle='rgba(60,110,160,.18)';g.beginPath();g.ellipse(x+4*s,y,13*s,3.5*s,0,0,7);g.fill();
@@ -240,24 +244,24 @@ function drawSled(){const lift=st.air>0?Math.sin((1-st.air/st.airMax)*Math.PI)*(
   const p=P3(st.x,st.y,lift),g0=P3(st.x,st.y,0);if(!p)return;SL.x=p.x;SL.y=p.y;const s=p.s;
   g.fillStyle='rgba(50,90,140,.25)';g.beginPath();g.ellipse(g0.x,g0.y,(15-lift*.15)*s,4*s,0,0,7);g.fill();
   if(st.stun>0&&Math.floor(st.stun*16)%2)return;
-  const tl=Math.max(-1,Math.min(1,st.vx/170));g.save();g.translate(p.x,p.y);g.rotate(tl*.2);g.scale(s,s);
+  const tl=Math.max(-1,Math.min(1,st.vx/170));g.save();g.translate(p.x,p.y);g.rotate(tl*.2-Math.atan(tb(st.y))*.9);g.scale(s,s);
   const r=(c,x,y,w,hh)=>{g.fillStyle=c;g.fillRect(x,y,w,hh)};
   r('#3a2410',-12,-2,5,3);r('#3a2410',7,-2,5,3);r(C.dor,-14,-10,28,9);r(C.or,-14,-12,28,4);r('#ffd9a8',-14,-12,28,1);r(C.xor,-14,-3,28,2);
   r('#1f4670',-12,-17,5,6);r('#1f4670',7,-17,5,6);r('#2c5d8f',-8,-29,16,20);r('#24507b',2,-29,6,20);
   const sw=Math.sin(st.t*14)*1.5-tl*9;r('#ffd23f',-7,-28,14,3);r('#ffd23f',2+Math.min(0,sw),-27,6+Math.abs(sw),3);
   g.fillStyle=C.red;g.beginPath();g.arc(0,-34,6.5,Math.PI,0);g.fill();r(C.red,-6.5,-34,13,4);r('#b5302a',-6.5,-31,13,2);g.fillStyle=C.wh;g.beginPath();g.arc(0,-41,2.5,0,7);g.fill();
   g.restore()}
-function drawChaser(){const z=st.y-st.d,dz=z-camZ;
-  if(dz<=3){if(st.d<300){const hh=(1-(st.d-157)/143)*34;for(let x=-10;x<340;x+=18){const b=Math.sin(x*.2+st.t*12)*5;g.fillStyle=C.wh;g.beginPath();g.arc(x,240-hh+b+10,14,0,7);g.fill()}g.fillRect(0,240-hh+10,320,hh)}return}
-  const s=F/dz,base=HOR+(cam.y-hy(z))*s;
-  if(st.ctype===0){const top=base-95*s;g.fillStyle=C.wh;g.fillRect(-10,top,340,250-top);
-    for(let x=-20;x<350;x+=26*s+4){const b=Math.sin(x*.07+st.t*9)*8*s;g.fillStyle=C.wh;g.beginPath();g.arc(x,top+b,20*s+3,0,7);g.fill();g.fillStyle=C.sh;g.fillRect(x-10*s,top+b+14*s,20*s,4*s)}
-    for(let i=0;i<16;i++){const xx=(i*47+st.t*90)%340-10,yy=top-((i*17+st.t*80)%(40*s+20));g.fillStyle=C.wh;g.fillRect(xx,yy,3,3)}}
-  else{const bx=160+(Math.sin(st.t*2)*60-(cam.x-160))*s*.4,by=base-50*s;
-    g.fillStyle=C.dpu;g.beginPath();g.ellipse(bx,by,80*s,62*s,0,0,7);g.fill();g.fillStyle=C.pu;g.beginPath();g.ellipse(bx,by-10*s,64*s,44*s,0,0,7);g.fill();
-    for(const sx of[-1,1]){g.fillStyle=C.dpu;g.fillRect(bx+sx*70*s-12*s,by,24*s,60*s);g.fillStyle=C.wh;for(let c=0;c<3;c++)g.fillRect(bx+sx*70*s-11*s+c*9*s,by+58*s,4*s,9*s)}
-    g.fillStyle=C.bl;g.fillRect(bx-34*s,by-24*s,20*s,12*s);g.fillRect(bx+14*s,by-24*s,20*s,12*s);g.fillStyle='#000';g.fillRect(bx-26*s,by-21*s,6*s,6*s);g.fillRect(bx+20*s,by-21*s,6*s,6*s);
-    g.fillStyle=C.wh;for(let t=0;t<6;t++)g.fillRect(bx-30*s+t*11*s,by+8*s,6*s,9*s)}}
+function drawChaser(){const c=Math.max(0,Math.min(1,1-st.d/260));if(c<=0)return;
+  // it rises from the bottom edge as it closes in; it never covers the slope ahead of the sled
+  const top=240-c*(240-(SL.y-6));
+  if(st.ctype===0){g.fillStyle=C.wh;g.fillRect(-10,top+10,340,260);
+    for(let x=-14;x<346;x+=22){const b=Math.sin(x*.21+st.t*11)*(3+c*4);g.fillStyle=C.wh;g.beginPath();g.arc(x,top+12+b,15,0,7);g.fill();g.fillStyle=C.sh;g.fillRect(x-8,top+22+b,16,3)}
+    for(let i=0;i<18;i++){const xx=(i*47+st.t*110)%340-10,yy=top+4-((i*17+st.t*90)%(18+c*36));g.fillStyle=C.wh;g.fillRect(xx,yy,3,3)}}
+  else{const bx=160+Math.sin(st.t*1.7)*60,hy2=top+6;
+    for(const sx of[-1,1]){const cx=160+sx*(118-c*20),cy=top-4+Math.sin(st.t*6+sx)*4;g.fillStyle=C.dpu;g.fillRect(cx-9,cy,18,260);g.fillStyle=C.wh;for(let k=0;k<3;k++)g.fillRect(cx-9+k*7,cy-7,4,8)}
+    g.fillStyle=C.dpu;g.beginPath();g.ellipse(bx,hy2+70,92,76,0,0,7);g.fill();g.fillStyle=C.pu;g.beginPath();g.ellipse(bx,hy2+62,76,58,0,0,7);g.fill();
+    g.fillStyle=C.bl;g.fillRect(bx-36,hy2+14,22,12);g.fillRect(bx+14,hy2+14,22,12);g.fillStyle='#000';g.fillRect(bx-28,hy2+17,6,6);g.fillRect(bx+22,hy2+17,6,6);
+    g.fillStyle=C.wh;for(let t=0;t<6;t++)g.fillRect(bx-32+t*11,hy2+38,6,9)}}
 function drawLid(){
   camZ=st.y-CAMD;buildEdges();
   g.save();if(st.shake>0)g.translate(R((Math.random()-.5)*st.shake),R((Math.random()-.5)*st.shake));
@@ -268,10 +272,10 @@ function drawLid(){
     for(let j=j0-2;j<j0+7;j++){const x=j*70-o,ph=hb+hsh(j*(k*10+1))*28,w=50+hsh(j+9)*30;g.fillStyle=c;g.beginPath();g.moveTo(x-w,HOR+4);g.lineTo(x,HOR-ph);g.lineTo(x+w,HOR+4);g.fill();
       g.fillStyle=cap;g.beginPath();g.moveTo(x-w*.28,HOR-ph*.72);g.lineTo(x,HOR-ph);g.lineTo(x+w*.28,HOR-ph*.72);g.fill()}}
   // the slope, far to near
-  for(let k=NSEG-1;k>=0;k--){const a=E[k],b=E[k+1];if(b.sy>=a.sy||b.sy>=242)continue;const alt=(a.idx>>2)&1;
-    g.fillStyle=alt?'#f2f7fc':'#e8f0f8';g.fillRect(-10,Math.floor(b.sy),340,Math.ceil(a.sy-b.sy)+1);
-    trap(alt?'#c4d7ec':'#bcd1e8',a.cx,a.sy,188*a.s,b.cx,b.sy,188*b.s);trap(alt?'#e4eef9':'#dce8f5',a.cx,a.sy,160*a.s,b.cx,b.sy,160*b.s);
-    trap(alt?'#cde5f8':'#c3dff5',a.cx,a.sy,58*a.s,b.cx,b.sy,58*b.s)}
+  for(let k=NSEG-1;k>=0;k--){const a=E[k],b=E[k+1];if(Math.min(b.sy,a.sy)-Math.abs(b.t)*400>=242)continue;const alt=(a.idx>>2)&1;
+    if(b.sy<a.sy){g.fillStyle=alt?'#f2f7fc':'#e8f0f8';g.fillRect(-10,Math.floor(b.sy),340,Math.ceil(a.sy-b.sy)+1)}
+    const tq=(c,W)=>{g.fillStyle=c;g.beginPath();g.moveTo(a.cx-W*a.s,a.sy+W*a.t*a.s);g.lineTo(a.cx+W*a.s,a.sy-W*a.t*a.s);g.lineTo(b.cx+W*b.s,b.sy-W*b.t*b.s);g.lineTo(b.cx-W*b.s,b.sy+W*b.t*b.s);g.closePath();g.fill()};
+    tq(alt?'#eef4fb':'#e5edf7',520);tq(alt?'#c4d7ec':'#bcd1e8',188);tq(alt?'#e4eef9':'#dce8f5',160);tq(alt?'#cde5f8':'#c3dff5',58)}
   const fg=g.createLinearGradient(0,HOR-4,0,HOR+34);fg.addColorStop(0,'rgba(236,244,251,.95)');fg.addColorStop(1,'rgba(236,244,251,0)');g.fillStyle=fg;g.fillRect(-10,HOR-4,340,38);
   // sled tracks on the snow
   g.strokeStyle='rgba(120,160,205,.55)';g.lineWidth=1;for(const o of[-7,7]){g.beginPath();let on=false;for(const t of trail){const p=t.g?P3(t.x+o,t.y,0):null;if(!p){on=false;continue}on?g.lineTo(p.x,p.y):g.moveTo(p.x,p.y);on=true}g.stroke()}
@@ -301,8 +305,8 @@ function drawLid(){
     poly(C.wh,[{x:p.x-200*s,y:p.y-150*s},{x:p.x-40*s,y:p.y-210*s},{x:p.x+150*s,y:p.y-170*s},{x:p.x+40*s,y:p.y-150*s}]);
     g.fillStyle='#0b0d12';g.beginPath();g.ellipse(p.x,p.y,58*s,70*s,0,Math.PI,0);g.fill();g.fillStyle=C.or;g.globalAlpha*=.25;g.beginPath();g.ellipse(p.x,p.y,30*s,34*s,0,Math.PI,0);g.fill()}});
   for(const q of parts)if(q.z>zMin)items.push({z:q.z,f:1,d(){const p=P3(q.x,q.z,q.h);if(p){g.globalAlpha=Math.min(1,q.l*2);const w=Math.max(1,2.2*p.s);g.fillStyle=q.c;g.fillRect(p.x-w/2,p.y-w/2,w,w)}}});
-  items.push({z:st.y,f:1,d:drawSled});items.push({z:st.y-st.d,f:1,d:drawChaser});
-  items.sort((a,b)=>b.z-a.z);for(const it of items){g.globalAlpha=it.f;if(it.f>0)it.d()}g.globalAlpha=1;
+  items.push({z:st.y,f:1,d:drawSled});
+  items.sort((a,b)=>b.z-a.z);for(const it of items){g.globalAlpha=it.f;if(it.f>0)it.d()}g.globalAlpha=1;drawChaser();
   if(st.run&&st.d<170){const a=(1-st.d/170)*.35,gr=g.createLinearGradient(0,240,0,150);gr.addColorStop(0,`rgba(255,77,61,${a})`);gr.addColorStop(1,'rgba(255,77,61,0)');g.fillStyle=gr;g.fillRect(-4,150,328,94)}
   if(st.v>240){g.strokeStyle='rgba(255,255,255,.8)';g.globalAlpha=Math.min(.7,(st.v-240)/220);g.beginPath();for(let i=0;i<12;i++){const a=hsh(i+Math.floor(st.t*20)*13)*Math.PI*2,r0=120+hsh(i*7+Math.floor(st.t*20))*60;
     g.moveTo(160+Math.cos(a)*r0,HOR+40+Math.sin(a)*r0*.7);g.lineTo(160+Math.cos(a)*(r0+40),HOR+40+Math.sin(a)*(r0+40)*.7)}g.stroke();g.globalAlpha=1}
